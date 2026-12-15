@@ -1,0 +1,739 @@
+{
+  "_notice": "Jeu de données de démonstration. Les identifiants CVE, produits, scores CVSS et appartenances au catalogue CISA KEV correspondent à des vulnérabilités publiques réelles ; les descriptions sont des résumés non contractuels. Les scores EPSS sont un instantané illustratif. L'inventaire, les dates de détection (relatives au premier lancement), les statuts, les équipes et les notes sont fictifs. Lancez « npm run sync » pour rafraîchir EPSS/KEV/CVSS depuis les sources officielles.",
+  "settings": {
+    "watch_keywords": ["FortiOS", "Connect Secure", "NetScaler", "PAN-OS", "GlobalProtect"]
+  },
+  "assets": [
+    { "id": "fw-edge-01", "name": "Pare-feu FortiGate siège", "vendor": "Fortinet", "product": "FortiOS", "version": "7.2.10", "cpe": "cpe:2.3:o:fortinet:fortios:7.2.10:*:*:*:*:*:*:*", "perimeter": "Périmètre Internet", "exposure": "external", "criticality": 4, "owner": "Équipe Réseau" },
+    { "id": "vpn-ivanti", "name": "Passerelle VPN Ivanti", "vendor": "Ivanti", "product": "Connect Secure", "version": "22.7R2.5", "cpe": "cpe:2.3:a:ivanti:connect_secure:22.7:r2.5:*:*:*:*:*:*", "perimeter": "Périmètre Internet", "exposure": "external", "criticality": 4, "owner": "Équipe Réseau" },
+    { "id": "pa-gp-01", "name": "Pare-feu Palo Alto (GlobalProtect)", "vendor": "Palo Alto Networks", "product": "PAN-OS", "version": "11.1.6", "cpe": "cpe:2.3:o:paloaltonetworks:pan-os:11.1.6:*:*:*:*:*:*:*", "perimeter": "Périmètre Internet", "exposure": "external", "criticality": 4, "owner": "Équipe Réseau" },
+    { "id": "adc-01", "name": "Citrix NetScaler ADC / Gateway", "vendor": "Citrix", "product": "NetScaler ADC", "version": "14.1-47.46", "cpe": "cpe:2.3:a:citrix:netscaler_application_delivery_controller:14.1-47.46:*:*:*:*:*:*:*", "perimeter": "Périmètre Internet", "exposure": "external", "criticality": 3, "owner": "Équipe Réseau" },
+    { "id": "asa-lyon", "name": "Cisco ASA site de Lyon", "vendor": "Cisco", "product": "Adaptive Security Appliance", "version": "9.16.4.85", "cpe": "cpe:2.3:a:cisco:adaptive_security_appliance_software:9.16.4.85:*:*:*:*:*:*:*", "perimeter": "Périmètre Internet", "exposure": "external", "criticality": 3, "owner": "Équipe Réseau" },
+    { "id": "mft-01", "name": "GoAnywhere MFT (échanges partenaires)", "vendor": "Fortra", "product": "GoAnywhere MFT", "version": "7.8.4", "cpe": "cpe:2.3:a:fortra:goanywhere_managed_file_transfer:7.8.4:*:*:*:*:*:*:*", "perimeter": "Périmètre Internet", "exposure": "external", "criticality": 3, "owner": "Équipe Intégration" },
+    { "id": "bastion-ssh", "name": "Bastion SSH d'administration", "vendor": "OpenBSD", "product": "OpenSSH", "version": "9.6p1", "cpe": "cpe:2.3:a:openbsd:openssh:9.6:p1:*:*:*:*:*:*", "perimeter": "Périmètre Internet", "exposure": "external", "criticality": 3, "owner": "Équipe Linux" },
+    { "id": "portail-web", "name": "Portail clients (Apache Tomcat)", "vendor": "Apache", "product": "Tomcat", "version": "9.0.98", "cpe": "cpe:2.3:a:apache:tomcat:9.0.98:*:*:*:*:*:*:*", "perimeter": "Périmètre Internet", "exposure": "external", "criticality": 3, "owner": "Équipe Applications" },
+    { "id": "web-shop", "name": "Site e-commerce (Next.js / React)", "vendor": "Vercel", "product": "Next.js", "version": "15.2.4", "cpe": "cpe:2.3:a:vercel:next.js:15.2.4:*:*:*:*:node.js:*:*", "perimeter": "Cloud & DevOps", "exposure": "external", "criticality": 4, "owner": "Équipe Web" },
+    { "id": "api-mobile", "name": "API mobile (Node.js / Express)", "vendor": "OpenJS Foundation", "product": "Express", "version": "4.18.2", "cpe": null, "perimeter": "Cloud & DevOps", "exposure": "external", "criticality": 3, "owner": "Équipe Web" },
+    { "id": "k8s-ingress", "name": "Ingress Kubernetes production", "vendor": "Kubernetes", "product": "ingress-nginx", "version": "1.11.5", "cpe": "cpe:2.3:a:kubernetes:ingress-nginx:1.11.5:*:*:*:*:*:*:*", "perimeter": "Cloud & DevOps", "exposure": "external", "criticality": 4, "owner": "Équipe DevOps" },
+    { "id": "redis-sessions", "name": "Cache Redis (sessions)", "vendor": "Redis", "product": "Redis", "version": "7.2.4", "cpe": "cpe:2.3:a:redis:redis:7.2.4:*:*:*:*:*:*:*", "perimeter": "Cloud & DevOps", "exposure": "internal", "criticality": 2, "owner": "Équipe DevOps" },
+    { "id": "jenkins-ci", "name": "Usine logicielle Jenkins", "vendor": "Jenkins", "product": "Jenkins LTS", "version": "2.479.3", "cpe": "cpe:2.3:a:jenkins:jenkins:2.479.3:*:*:*:lts:*:*:*", "perimeter": "Cloud & DevOps", "exposure": "internal", "criticality": 3, "owner": "Équipe DevOps" },
+    { "id": "data-platform", "name": "Plateforme data (Parquet / Spark)", "vendor": "Apache", "product": "Parquet Java", "version": "1.15.0", "cpe": null, "perimeter": "Cloud & DevOps", "exposure": "internal", "criticality": 2, "owner": "Équipe Data" },
+    { "id": "esxi-cluster", "name": "Cluster VMware ESXi", "vendor": "VMware", "product": "ESXi", "version": "7.0 U3", "cpe": null, "perimeter": "Datacenter", "exposure": "internal", "criticality": 4, "owner": "Équipe Infrastructure" },
+    { "id": "linux-legacy", "name": "Serveurs Linux Ubuntu 22.04", "vendor": "Canonical", "product": "Ubuntu 22.04 LTS", "version": "22.04", "cpe": null, "perimeter": "Datacenter", "exposure": "internal", "criticality": 3, "owner": "Équipe Linux" },
+    { "id": "linux-app", "name": "Serveurs applicatifs Ubuntu 24.04", "vendor": "Canonical", "product": "Ubuntu 24.04 LTS", "version": "24.04", "cpe": null, "perimeter": "Datacenter", "exposure": "internal", "criticality": 3, "owner": "Équipe Linux" },
+    { "id": "wsus-01", "name": "Serveur WSUS", "vendor": "Microsoft", "product": "Windows Server 2019 (WSUS)", "version": "10.0.17763", "cpe": null, "perimeter": "Datacenter", "exposure": "internal", "criticality": 3, "owner": "Équipe Windows" },
+    { "id": "rabbitmq", "name": "Bus de messages RabbitMQ", "vendor": "Broadcom", "product": "RabbitMQ (Erlang/OTP 26.2.1)", "version": "3.13", "cpe": null, "perimeter": "Datacenter", "exposure": "internal", "criticality": 2, "owner": "Équipe Intégration" },
+    { "id": "sharepoint", "name": "Intranet SharePoint Server 2019", "vendor": "Microsoft", "product": "SharePoint Server", "version": "2019", "cpe": "cpe:2.3:a:microsoft:sharepoint_server:2019:*:*:*:enterprise:*:*:*", "perimeter": "Applications métier", "exposure": "internal", "criticality": 3, "owner": "Équipe Collaboratif" },
+    { "id": "sap-rh", "name": "SAP NetWeaver (portail RH)", "vendor": "SAP", "product": "NetWeaver AS Java", "version": "7.50", "cpe": null, "perimeter": "Applications métier", "exposure": "internal", "criticality": 4, "owner": "Équipe SAP" },
+    { "id": "oracle-ebs", "name": "Oracle E-Business Suite (finance)", "vendor": "Oracle", "product": "E-Business Suite", "version": "12.2.12", "cpe": null, "perimeter": "Applications métier", "exposure": "internal", "criticality": 4, "owner": "Équipe ERP" },
+    { "id": "confluence", "name": "Wiki Confluence Data Center", "vendor": "Atlassian", "product": "Confluence Data Center", "version": "8.5.16", "cpe": "cpe:2.3:a:atlassian:confluence_data_center:8.5.16:*:*:*:*:*:*:*", "perimeter": "Applications métier", "exposure": "internal", "criticality": 2, "owner": "Équipe Collaboratif" },
+    { "id": "postes-win", "name": "Postes Windows 11 (≈ 1 800)", "vendor": "Microsoft", "product": "Windows 11 23H2", "version": "10.0.22631", "cpe": null, "perimeter": "Postes de travail", "exposure": "internal", "criticality": 2, "owner": "Équipe Poste de travail" },
+    { "id": "navigateurs", "name": "Google Chrome (postes)", "vendor": "Google", "product": "Chrome", "version": "stable (auto)", "cpe": null, "perimeter": "Postes de travail", "exposure": "internal", "criticality": 2, "owner": "Équipe Poste de travail" }
+  ],
+  "channels": [
+    { "key": "log", "name": "Journal local (démo)", "type": "log", "enabled": true, "config": {} },
+    { "key": "siem", "name": "SIEM – webhook SOC", "type": "webhook", "enabled": false, "config": { "url": "https://siem.exemple.invalid/api/hooks/cve", "secret": "a-remplacer" } },
+    { "key": "slack", "name": "Slack #soc-alertes", "type": "slack", "enabled": false, "config": { "url": "https://hooks.slack.com/services/REMPLACER/PAR/VOTRE-URL" } },
+    { "key": "teams", "name": "Teams – canal Sécurité", "type": "teams", "enabled": false, "config": { "url": "https://exemple.invalid/workflows/teams-webhook" } },
+    { "key": "mail", "name": "E-mail RSSI", "type": "email", "enabled": false, "config": { "to": "rssi@exemple.invalid" } }
+  ],
+  "rules": [
+    { "name": "Exploitée activement ou priorité critique", "match": "any", "mode": "realtime", "channels": ["log", "siem", "slack", "teams"], "conditions": { "exploited": true, "min_priority": 80 } },
+    { "name": "CVSS ≥ 9.0", "match": "any", "mode": "realtime", "channels": ["log"], "conditions": { "min_cvss": 9.0 } },
+    { "name": "Équipements de bordure surveillés", "match": "any", "mode": "realtime", "channels": ["log", "slack"], "conditions": { "keywords": ["FortiOS", "Ivanti", "NetScaler", "PAN-OS", "GlobalProtect", "Cisco ASA"] } },
+    { "name": "Exposé Internet et EPSS ≥ 10 %", "match": "all", "mode": "realtime", "channels": ["log"], "conditions": { "exposure": ["external"], "min_epss": 0.1 } },
+    { "name": "Digest quotidien RSSI (Critique + Élevée)", "match": "any", "mode": "digest", "channels": ["log", "mail"], "conditions": { "tiers": ["critical", "high"] } }
+  ],
+  "cves": [
+    {
+      "id": "CVE-2025-55182", "title": "React Server Components : exécution de code à distance non authentifiée (« React2Shell »)",
+      "description": "Désérialisation non sûre des requêtes envoyées aux fonctions serveur (protocole « Flight ») des React Server Components. Une requête HTTP forgée permet d'exécuter du code sur le serveur sans authentification. Les frameworks embarquant RSC (dont Next.js en App Router) sont concernés.",
+      "vendor": "Meta", "product": "React Server Components", "cwe": "CWE-502", "published": "2025-12-03",
+      "cvss31": { "score": 10.0, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.72, 0.99],
+      "kev": { "added": "2025-12-05", "ransomware": false }, "poc": true,
+      "affected": [
+        { "product": "react-server-dom-webpack / -parcel / -turbopack", "versions": "19.0.0, 19.1.0, 19.1.1, 19.2.0", "fixed": "19.0.1, 19.1.2, 19.2.1" },
+        { "product": "Next.js (App Router)", "versions": "15.x et 16.x antérieures aux correctifs de décembre 2025", "fixed": "15.0.5, 15.1.9, 15.2.6, 15.3.6, 15.4.8, 15.5.7, 16.0.7" }
+      ],
+      "remediation": "Mettre à jour Next.js vers 15.2.6 (branche 15.2) ou supérieure, puis redéployer. Faire tourner les secrets applicatifs si une exploitation est suspectée.",
+      "mitigation": "En attendant le déploiement : règle WAF bloquant les requêtes « Next-Action » malformées et surveillance des processus enfants inattendus du runtime Node.js.",
+      "refs": [{ "url": "https://react.dev/blog", "label": "Blog React (avis de sécurité)" }],
+      "assets": ["web-shop"],
+      "tracking": { "status": "new", "detected": 2, "assignee": "Équipe Web", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-7775", "title": "Citrix NetScaler ADC / Gateway : débordement mémoire menant à une RCE",
+      "description": "Débordement mémoire dans NetScaler ADC et Gateway configurés en Gateway (VPN, ICA Proxy, RDP Proxy…) ou en serveur virtuel AAA, permettant l'exécution de code à distance ou un déni de service. Exploitation active constatée.",
+      "vendor": "Citrix", "product": "NetScaler ADC", "cwe": "CWE-119", "published": "2025-08-26",
+      "cvss31": null, "cvss40": { "score": 9.2 }, "epss": [0.24, 0.96],
+      "kev": { "added": "2025-08-26", "ransomware": false }, "poc": false,
+      "affected": [
+        { "product": "NetScaler ADC / Gateway 14.1", "versions": "< 14.1-47.48", "fixed": "14.1-47.48" },
+        { "product": "NetScaler ADC / Gateway 13.1", "versions": "< 13.1-59.22", "fixed": "13.1-59.22" }
+      ],
+      "remediation": "Mettre à jour vers 14.1-47.48 ou supérieure, puis rechercher des indicateurs de compromission (webshells, sessions anormales).",
+      "mitigation": "Aucun contournement éditeur : restreindre temporairement l'accès Gateway par géofiltrage et surveiller les journaux nsppe.",
+      "refs": [],
+      "assets": ["adc-01"],
+      "tracking": { "status": "in_progress", "detected": 9, "assignee": "Équipe Réseau", "notes": [
+        { "d": 8, "author": "Équipe Réseau", "body": "Fenêtre de maintenance demandée au CAB ; bascule sur le nœud secondaire prévue." },
+        { "d": 3, "author": "SOC", "body": "Aucun IoC trouvé dans les journaux des 30 derniers jours. SLA dépassé : escalade RSSI." }
+      ] }
+    },
+    {
+      "id": "CVE-2025-59287", "title": "Windows Server Update Service (WSUS) : désérialisation menant à une RCE",
+      "description": "Désérialisation de données non fiables dans WSUS permettant à un attaquant non authentifié d'exécuter du code à distance avec les privilèges SYSTEM sur le serveur WSUS (ports 8530/8531).",
+      "vendor": "Microsoft", "product": "Windows Server Update Service", "cwe": "CWE-502", "published": "2025-10-14",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.6, 0.98],
+      "kev": { "added": "2025-10-24", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "Windows Server 2012 à 2025 avec le rôle WSUS", "versions": "Avant la mise à jour hors bande d'octobre 2025", "fixed": "Mise à jour cumulative hors bande (octobre 2025)" }],
+      "remediation": "Installer la mise à jour hors bande, redémarrer le serveur, vérifier l'absence de processus enfants suspects de w3wp.exe / wsusservice.exe.",
+      "mitigation": "Bloquer les flux entrants vers 8530/8531 sauf depuis les postes clients légitimes, ou désactiver temporairement le rôle WSUS.",
+      "refs": [{ "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2025-59287", "label": "Microsoft MSRC" }],
+      "assets": ["wsus-01"],
+      "tracking": { "status": "in_progress", "detected": 5, "assignee": "Équipe Windows", "notes": [
+        { "d": 4, "author": "Équipe Windows", "body": "Flux 8530/8531 restreints au VLAN postes. Patch planifié jeudi." }
+      ] }
+    },
+    {
+      "id": "CVE-2025-49844", "title": "Redis : use-after-free dans le moteur Lua (« RediShell »)",
+      "description": "Un script Lua forgé peut provoquer un use-after-free dans l'interpréteur embarqué et s'échapper du bac à sable, menant à l'exécution de code sur l'hôte. Nécessite de pouvoir exécuter des scripts (accès au serveur Redis).",
+      "vendor": "Redis", "product": "Redis", "cwe": "CWE-416", "published": "2025-10-03",
+      "cvss31": { "score": 10.0, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.05, 0.89],
+      "kev": null, "poc": true,
+      "affected": [{ "product": "Redis (toutes versions avec scripting Lua)", "versions": "< 6.2.20, < 7.2.11, < 7.4.6, < 8.0.4, < 8.2.2", "fixed": "6.2.20, 7.2.11, 7.4.6, 8.0.4, 8.2.2" }],
+      "remediation": "Mettre à jour vers 7.2.11 (branche 7.2) ou supérieure.",
+      "mitigation": "Activer l'authentification (ACL), interdire EVAL/EVALSHA aux comptes applicatifs via ACL et isoler Redis du réseau utilisateur.",
+      "refs": [],
+      "assets": ["redis-sessions"],
+      "tracking": { "status": "in_progress", "detected": 12, "assignee": "Équipe DevOps", "notes": [
+        { "d": 10, "author": "Équipe DevOps", "body": "ACL appliquées : EVAL interdit au compte applicatif. Montée de version prévue au prochain sprint." }
+      ] }
+    },
+    {
+      "id": "CVE-2025-30065", "title": "Apache Parquet Java (parquet-avro) : désérialisation menant à une RCE",
+      "description": "Le module parquet-avro instancie des classes arbitraires lors de la lecture du schéma d'un fichier Parquet. Un fichier piégé importé dans la plateforme permet l'exécution de code.",
+      "vendor": "Apache", "product": "Parquet Java", "cwe": "CWE-502", "published": "2025-04-01",
+      "cvss31": { "score": 10.0, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.01, 0.76],
+      "kev": null, "poc": false,
+      "affected": [{ "product": "parquet-avro", "versions": "≤ 1.15.0", "fixed": "1.15.1" }],
+      "remediation": "Mettre à jour la dépendance parquet-avro en 1.15.1 et reconstruire les images des jobs Spark.",
+      "mitigation": "N'ingérer que des fichiers Parquet de sources internes de confiance.",
+      "refs": [],
+      "assets": ["data-platform"],
+      "tracking": { "status": "new", "detected": 33, "assignee": null, "notes": [] }
+    },
+    {
+      "id": "CVE-2023-48795", "title": "Protocole SSH : attaque par troncature de préfixe (« Terrapin »)",
+      "description": "Un attaquant en position d'interception peut supprimer des messages au début du canal sécurisé SSH (ChaCha20-Poly1305 ou modes EtM), ce qui permet notamment de dégrader des extensions de sécurité.",
+      "vendor": "OpenBSD", "product": "OpenSSH", "cwe": "CWE-354", "published": "2023-12-18",
+      "cvss31": { "score": 5.9, "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:N" }, "epss": [0.12, 0.94],
+      "kev": null, "poc": true,
+      "affected": [{ "product": "OpenSSH (et nombreuses implémentations SSH)", "versions": "< 9.6 sans « strict kex » côté client et serveur", "fixed": "9.6 (strict kex)" }],
+      "remediation": "Mettre à jour OpenSSH et les clients d'administration ; vérifier la négociation « kex-strict ».",
+      "mitigation": "Désactiver chacha20-poly1305@openssh.com et les MAC *-etm@openssh.com dans sshd_config.",
+      "refs": [{ "url": "https://www.openssh.com/releasenotes.html", "label": "Notes de version OpenSSH" }],
+      "assets": ["bastion-ssh"],
+      "tracking": { "status": "in_progress", "detected": 20, "assignee": "Équipe Linux", "notes": [
+        { "d": 19, "author": "Équipe Linux", "body": "Remontée par le scanner sur les clients d'administration hérités. Montée en 9.9p2 planifiée avec CVE-2025-26465/26466." }
+      ] }
+    },
+    {
+      "id": "CVE-2025-26465", "title": "OpenSSH : attaque de l'homme du milieu avec VerifyHostKeyDNS",
+      "description": "Lorsque l'option VerifyHostKeyDNS est activée côté client, une erreur de gestion permet à un attaquant en position d'interception d'usurper l'identité d'un serveur.",
+      "vendor": "OpenBSD", "product": "OpenSSH", "cwe": "CWE-390", "published": "2025-02-18",
+      "cvss31": { "score": 6.8, "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N" }, "epss": [0.02, 0.84],
+      "kev": null, "poc": false,
+      "affected": [{ "product": "OpenSSH (client)", "versions": "6.8p1 à 9.9p1", "fixed": "9.9p2" }],
+      "remediation": "Mettre à jour OpenSSH en 9.9p2 ou supérieure.",
+      "mitigation": "S'assurer que VerifyHostKeyDNS reste désactivé (valeur par défaut).",
+      "refs": [{ "url": "https://www.openssh.com/releasenotes.html", "label": "Notes de version OpenSSH" }],
+      "assets": ["bastion-ssh"],
+      "tracking": { "status": "in_progress", "detected": 20, "assignee": "Équipe Linux", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-26466", "title": "OpenSSH : déni de service pré-authentification (consommation mémoire/CPU)",
+      "description": "Des paquets SSH2_MSG_PING envoyés pendant l'échange de clés provoquent une consommation de ressources non bornée côté client et serveur.",
+      "vendor": "OpenBSD", "product": "OpenSSH", "cwe": "CWE-770", "published": "2025-02-28",
+      "cvss31": { "score": 5.9, "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H" }, "epss": [0.05, 0.89],
+      "kev": null, "poc": true,
+      "affected": [{ "product": "OpenSSH", "versions": "9.5p1 à 9.9p1", "fixed": "9.9p2" }],
+      "remediation": "Mettre à jour OpenSSH en 9.9p2 ou supérieure.",
+      "mitigation": "Paramètres LoginGraceTime, MaxStartups et PerSourcePenalties pour limiter l'impact.",
+      "refs": [{ "url": "https://www.openssh.com/releasenotes.html", "label": "Notes de version OpenSSH" }],
+      "assets": ["bastion-ssh"],
+      "tracking": { "status": "in_progress", "detected": 20, "assignee": "Équipe Linux", "notes": [] }
+    },
+    {
+      "id": "CVE-2024-29041", "title": "Express : redirection ouverte via des URL malformées",
+      "description": "res.location() et res.redirect() encodent des URL malformées d'une façon qui contourne certaines listes d'autorisation, permettant une redirection ouverte.",
+      "vendor": "OpenJS Foundation", "product": "Express", "cwe": "CWE-601", "published": "2024-03-25",
+      "cvss31": { "score": 6.1, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N" }, "epss": [0.004, 0.6],
+      "kev": null, "poc": false,
+      "affected": [{ "product": "express", "versions": "< 4.19.2", "fixed": "4.19.2" }],
+      "remediation": "Mettre à jour express en 4.19.2 ou supérieure (ou 4.21.x).",
+      "mitigation": "Valider les URL de redirection contre une liste d'hôtes autorisés.",
+      "refs": [],
+      "assets": ["api-mobile"],
+      "tracking": { "status": "new", "detected": 18, "assignee": null, "notes": [] }
+    },
+    {
+      "id": "CVE-2023-45857", "title": "axios : fuite du jeton XSRF-TOKEN vers des hôtes tiers",
+      "description": "axios ajoute l'en-tête X-XSRF-TOKEN, issu du cookie, à toutes les requêtes, y compris vers des domaines tiers, exposant le jeton anti-CSRF.",
+      "vendor": "axios", "product": "axios", "cwe": "CWE-352", "published": "2023-11-08",
+      "cvss31": { "score": 6.5, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N" }, "epss": [0.004, 0.62],
+      "kev": null, "poc": true,
+      "affected": [{ "product": "axios", "versions": "0.8.1 à 1.5.1", "fixed": "1.6.0" }],
+      "remediation": "Mettre à jour axios en 1.6.0 ou supérieure (idéalement dernière 1.x).",
+      "mitigation": "Configurer withXSRFToken uniquement pour les appels même origine.",
+      "refs": [],
+      "assets": ["api-mobile"],
+      "tracking": { "status": "in_progress", "detected": 18, "assignee": "Équipe Web", "notes": [
+        { "d": 16, "author": "Équipe Web", "body": "Dépendance transitive via le SDK de paiement : montée de version en attente du fournisseur." }
+      ] }
+    },
+    {
+      "id": "CVE-2023-44270", "title": "PostCSS : mauvaise interprétation des retours ligne dans les commentaires",
+      "description": "Une erreur d'analyse des retours chariot permet d'injecter des règles CSS lorsque PostCSS traite du CSS non fiable.",
+      "vendor": "PostCSS", "product": "postcss", "cwe": "CWE-74", "published": "2023-09-29",
+      "cvss31": { "score": 5.3, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N" }, "epss": [0.003, 0.55],
+      "kev": null, "poc": false,
+      "affected": [{ "product": "postcss", "versions": "< 8.4.31", "fixed": "8.4.31" }],
+      "remediation": "Mettre à jour postcss en 8.4.31 ou supérieure.",
+      "mitigation": "Ne pas traiter de CSS provenant d'utilisateurs.",
+      "refs": [],
+      "assets": ["web-shop"],
+      "tracking": { "status": "new", "detected": 18, "assignee": null, "notes": [] }
+    },
+    {
+      "id": "CVE-2024-9143", "title": "OpenSSL : accès mémoire hors limites avec des paramètres de courbe GF(2^m)",
+      "description": "L'utilisation d'API de bas niveau avec des paramètres de courbe elliptique explicites et invalides peut provoquer des lectures/écritures hors limites. Les usages TLS standards ne sont pas concernés.",
+      "vendor": "OpenSSL", "product": "OpenSSL", "cwe": "CWE-787", "published": "2024-10-16",
+      "cvss31": { "score": 4.3 }, "epss": [0.002, 0.4],
+      "kev": null, "poc": false,
+      "affected": [{ "product": "OpenSSL", "versions": "3.0.0–3.0.15, 3.1.0–3.1.7, 3.2.0–3.2.3, 3.3.0–3.3.2", "fixed": "3.0.16, 3.1.8, 3.2.4, 3.3.3" }],
+      "remediation": "Appliquer les mises à jour de sécurité du paquet openssl de la distribution.",
+      "mitigation": "Impact limité aux applications utilisant des paramètres de courbe explicites.",
+      "refs": [{ "url": "https://openssl-library.org/news/vulnerabilities/", "label": "OpenSSL – vulnérabilités" }],
+      "assets": ["linux-app"],
+      "tracking": { "status": "new", "detected": 25, "assignee": null, "notes": [] }
+    },
+    {
+      "id": "CVE-2024-13176", "title": "OpenSSL : canal auxiliaire temporel sur les signatures ECDSA",
+      "description": "Un canal auxiliaire temporel lors du calcul de signatures ECDSA (courbe P-521) peut permettre de retrouver la clé privée pour un attaquant capable de mesurer finement les temps de calcul.",
+      "vendor": "OpenSSL", "product": "OpenSSL", "cwe": "CWE-385", "published": "2025-01-20",
+      "cvss31": { "score": 4.1 }, "epss": [0.0006, 0.2],
+      "kev": null, "poc": false,
+      "affected": [{ "product": "OpenSSL", "versions": "3.0 à 3.4 (avant correctifs de janvier 2025)", "fixed": "3.0.16, 3.1.8, 3.2.4, 3.3.3, 3.4.1" }],
+      "remediation": "Appliquer les mises à jour de sécurité du paquet openssl de la distribution.",
+      "mitigation": "Risque faible : nécessite un accès local et des mesures de temps de grande précision.",
+      "refs": [{ "url": "https://openssl-library.org/news/vulnerabilities/", "label": "OpenSSL – vulnérabilités" }],
+      "assets": ["linux-app"],
+      "tracking": { "status": "new", "detected": 25, "assignee": null, "notes": [] }
+    },
+    {
+      "id": "CVE-2025-22457", "title": "Ivanti Connect Secure : débordement de pile non authentifié",
+      "description": "Débordement de tampon sur la pile permettant l'exécution de code à distance sans authentification sur Ivanti Connect Secure, Policy Secure et les passerelles ZTA. Exploitation active attribuée à un acteur étatique.",
+      "vendor": "Ivanti", "product": "Connect Secure", "cwe": "CWE-121", "published": "2025-04-03",
+      "cvss31": { "score": 9.0, "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.6, 0.98],
+      "kev": { "added": "2025-04-04", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "Ivanti Connect Secure", "versions": "≤ 22.7R2.5", "fixed": "22.7R2.6" }],
+      "remediation": "Mettre à jour vers 22.7R2.6 ou supérieure et exécuter l'Integrity Checker Tool externe.",
+      "mitigation": "Géofiltrage des accès VPN, ICT externe quotidien, surveillance des plantages du processus web.",
+      "refs": [],
+      "assets": ["vpn-ivanti"],
+      "tracking": { "status": "mitigated", "detected": 62, "resolved": 60, "assignee": "Équipe Réseau", "notes": [
+        { "d": 61, "author": "SOC", "body": "ICT externe : aucun fichier modifié. Géofiltrage activé (FR/UE uniquement)." },
+        { "d": 60, "author": "Équipe Réseau", "body": "Mitigation validée par le RSSI ; montée de version 22.7R2.6 bloquée par une régression éditeur, suivi hebdomadaire." }
+      ] }
+    },
+    {
+      "id": "CVE-2024-6387", "title": "OpenSSH : condition de course dans le gestionnaire de signal (« regreSSHion »)",
+      "description": "Une condition de course dans le gestionnaire SIGALRM de sshd permet, sur les systèmes Linux à base de glibc, une exécution de code à distance non authentifiée en tant que root. L'exploitation demande de nombreuses tentatives.",
+      "vendor": "OpenBSD", "product": "OpenSSH", "cwe": "CWE-364", "published": "2024-07-01",
+      "cvss31": { "score": 8.1, "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.4, 0.97],
+      "kev": null, "poc": true,
+      "affected": [{ "product": "OpenSSH (sshd)", "versions": "8.5p1 ≤ v < 9.8p1 (et < 4.4p1)", "fixed": "9.8p1" }],
+      "remediation": "Mettre à jour OpenSSH en 9.8p1 ou supérieure (ou paquet corrigé de la distribution).",
+      "mitigation": "LoginGraceTime 0 dans sshd_config (supprime la RCE, expose à un déni de service) et restriction des IP sources.",
+      "refs": [{ "url": "https://www.openssh.com/releasenotes.html", "label": "Notes de version OpenSSH" }],
+      "assets": ["bastion-ssh"],
+      "tracking": { "status": "mitigated", "detected": 100, "resolved": 99, "assignee": "Équipe Linux", "notes": [
+        { "d": 99, "author": "Équipe Linux", "body": "LoginGraceTime 0 appliqué et accès restreint aux IP du VPN d'administration. Remplacement du bastion prévu au T1." }
+      ] }
+    },
+    {
+      "id": "CVE-2024-37085", "title": "VMware ESXi : contournement d'authentification via l'intégration Active Directory",
+      "description": "Un attaquant disposant de droits suffisants dans l'AD peut recréer le groupe « ESX Admins » et obtenir un accès administrateur complet aux hôtes ESXi joints au domaine. Exploitée par plusieurs groupes de rançongiciel.",
+      "vendor": "VMware", "product": "ESXi", "cwe": "CWE-305", "published": "2024-06-25",
+      "cvss31": { "score": 6.8, "vector": "CVSS:3.1/AV:A/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.3, 0.96],
+      "kev": { "added": "2024-07-30", "ransomware": true }, "poc": true,
+      "affected": [{ "product": "VMware ESXi", "versions": "8.0 avant 8.0 U3 ; 7.0 (pas de correctif prévu)", "fixed": "8.0 U3 (ESXi80U3-24022510)" }],
+      "remediation": "Migrer vers ESXi 8.0 U3 ou supérieure.",
+      "mitigation": "Modifier les paramètres avancés Config.HostAgent.plugins.hostsvc.esxAdminsGroup* (désactiver l'ajout automatique) et supprimer le groupe « ESX Admins » de l'AD.",
+      "refs": [],
+      "assets": ["esxi-cluster"],
+      "tracking": { "status": "mitigated", "detected": 104, "resolved": 101, "assignee": "Équipe Infrastructure", "notes": [
+        { "d": 101, "author": "Équipe Infrastructure", "body": "Paramètres avancés appliqués sur les 12 hôtes ; groupe AD supprimé et alerte de recréation ajoutée au SIEM. Migration ESXi 8 budgétée." }
+      ] }
+    },
+    {
+      "id": "CVE-2024-21762", "title": "FortiOS SSL-VPN : écriture hors limites menant à une RCE",
+      "description": "Écriture hors limites dans le démon sslvpnd permettant à un attaquant non authentifié d'exécuter du code via des requêtes HTTP forgées. Exploitation active constatée.",
+      "vendor": "Fortinet", "product": "FortiOS", "cwe": "CWE-787", "published": "2024-02-09",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.92, 0.99],
+      "kev": { "added": "2024-02-09", "ransomware": false }, "poc": true,
+      "affected": [
+        { "product": "FortiOS 7.4", "versions": "7.4.0 à 7.4.2", "fixed": "7.4.3" },
+        { "product": "FortiOS 7.2", "versions": "7.2.0 à 7.2.6", "fixed": "7.2.7" },
+        { "product": "FortiOS 7.0", "versions": "7.0.0 à 7.0.13", "fixed": "7.0.14" }
+      ],
+      "remediation": "Mettre à jour FortiOS vers une version corrigée.",
+      "mitigation": "Désactiver le SSL-VPN (la désactivation du seul mode web ne suffit pas).",
+      "refs": [],
+      "assets": ["fw-edge-01"],
+      "tracking": { "status": "fixed", "detected": 108, "resolved": 104, "assignee": "Équipe Réseau", "notes": [
+        { "d": 104, "author": "Équipe Réseau", "body": "FortiOS 7.2.6 → 7.2.10 déployé sur le cluster HA. Vérification IoC négative." }
+      ] }
+    },
+    {
+      "id": "CVE-2024-23113", "title": "FortiOS : chaîne de format dans le démon fgfmd",
+      "description": "Une vulnérabilité de chaîne de format dans le démon fgfmd permet à un attaquant non authentifié d'exécuter du code via des requêtes forgées.",
+      "vendor": "Fortinet", "product": "FortiOS", "cwe": "CWE-134", "published": "2024-02-15",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.8, 0.99],
+      "kev": { "added": "2024-10-09", "ransomware": false }, "poc": true,
+      "affected": [
+        { "product": "FortiOS 7.4", "versions": "7.4.0 à 7.4.2", "fixed": "7.4.3" },
+        { "product": "FortiOS 7.2", "versions": "7.2.0 à 7.2.6", "fixed": "7.2.7" },
+        { "product": "FortiOS 7.0", "versions": "7.0.0 à 7.0.13", "fixed": "7.0.14" }
+      ],
+      "remediation": "Mettre à jour FortiOS vers une version corrigée.",
+      "mitigation": "Retirer l'accès FGFM des interfaces exposées.",
+      "refs": [],
+      "assets": ["fw-edge-01"],
+      "tracking": { "status": "fixed", "detected": 108, "resolved": 104, "assignee": "Équipe Réseau", "notes": [] }
+    },
+    {
+      "id": "CVE-2024-55591", "title": "FortiOS / FortiProxy : contournement d'authentification via le module websocket Node.js",
+      "description": "Contournement d'authentification permettant d'obtenir les privilèges super-administrateur par des requêtes forgées vers le module websocket de l'interface d'administration.",
+      "vendor": "Fortinet", "product": "FortiOS", "cwe": "CWE-288", "published": "2025-01-14",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.93, 0.99],
+      "kev": { "added": "2025-01-14", "ransomware": false }, "poc": true,
+      "affected": [
+        { "product": "FortiOS 7.0", "versions": "7.0.0 à 7.0.16", "fixed": "7.0.17" },
+        { "product": "FortiProxy 7.0 / 7.2", "versions": "7.0.0 à 7.0.19, 7.2.0 à 7.2.12", "fixed": "7.0.20, 7.2.13" }
+      ],
+      "remediation": "Mettre à jour vers une version corrigée.",
+      "mitigation": "Ne pas exposer l'interface d'administration HTTP/HTTPS sur Internet.",
+      "refs": [],
+      "assets": ["fw-edge-01"],
+      "tracking": { "status": "not_applicable", "detected": 105, "resolved": 104, "assignee": "Équipe Réseau", "notes": [
+        { "d": 104, "author": "Équipe Réseau", "body": "Non applicable : seule la branche FortiOS 7.0 est vulnérable, le parc est en 7.2. Interface d'administration non exposée." }
+      ] }
+    },
+    {
+      "id": "CVE-2024-3400", "title": "PAN-OS GlobalProtect : injection de commandes non authentifiée",
+      "description": "Injection de commandes via la fonctionnalité GlobalProtect permettant à un attaquant non authentifié d'exécuter du code avec les privilèges root sur le pare-feu.",
+      "vendor": "Palo Alto Networks", "product": "PAN-OS", "cwe": "CWE-77", "published": "2024-04-12",
+      "cvss31": { "score": 10.0, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.94, 0.99],
+      "kev": { "added": "2024-04-12", "ransomware": false }, "poc": true,
+      "affected": [
+        { "product": "PAN-OS 11.1", "versions": "< 11.1.2-h3", "fixed": "11.1.2-h3" },
+        { "product": "PAN-OS 11.0", "versions": "< 11.0.4-h1", "fixed": "11.0.4-h1" },
+        { "product": "PAN-OS 10.2", "versions": "< 10.2.9-h1", "fixed": "10.2.9-h1" }
+      ],
+      "remediation": "Installer le hotfix PAN-OS correspondant à la branche.",
+      "mitigation": "Activer la signature Threat Prevention dédiée sur l'interface GlobalProtect.",
+      "refs": [{ "url": "https://security.paloaltonetworks.com/CVE-2024-3400", "label": "Avis Palo Alto Networks" }],
+      "assets": ["pa-gp-01"],
+      "tracking": { "status": "fixed", "detected": 110, "resolved": 109, "assignee": "Équipe Réseau", "notes": [] }
+    },
+    {
+      "id": "CVE-2024-0012", "title": "PAN-OS : contournement d'authentification de l'interface d'administration",
+      "description": "Un attaquant ayant accès réseau à l'interface web d'administration peut obtenir les privilèges administrateur sans authentification.",
+      "vendor": "Palo Alto Networks", "product": "PAN-OS", "cwe": "CWE-306", "published": "2024-11-18",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "cvss40": { "score": 9.3 }, "epss": [0.94, 0.99],
+      "kev": { "added": "2024-11-18", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "PAN-OS 10.2 / 11.0 / 11.1 / 11.2", "versions": "Versions antérieures aux correctifs de novembre 2024", "fixed": "10.2.12-h2, 11.0.6-h1, 11.1.5-h1, 11.2.4-h1" }],
+      "remediation": "Mettre à jour PAN-OS vers une version corrigée.",
+      "mitigation": "Restreindre l'accès à l'interface d'administration aux seules IP internes de confiance.",
+      "refs": [{ "url": "https://security.paloaltonetworks.com/CVE-2024-0012", "label": "Avis Palo Alto Networks" }],
+      "assets": ["pa-gp-01"],
+      "tracking": { "status": "fixed", "detected": 110, "resolved": 96, "assignee": "Équipe Réseau", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-0282", "title": "Ivanti Connect Secure : débordement de pile non authentifié",
+      "description": "Débordement de tampon sur la pile permettant une exécution de code à distance non authentifiée. Exploitation active avant publication du correctif.",
+      "vendor": "Ivanti", "product": "Connect Secure", "cwe": "CWE-121", "published": "2025-01-08",
+      "cvss31": { "score": 9.0, "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.93, 0.99],
+      "kev": { "added": "2025-01-08", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "Ivanti Connect Secure", "versions": "22.7R2 à 22.7R2.4", "fixed": "22.7R2.5" }],
+      "remediation": "Mettre à jour vers 22.7R2.5 ou supérieure, réinitialisation d'usine recommandée en cas d'IoC.",
+      "mitigation": "Aucune ; exécuter l'Integrity Checker Tool.",
+      "refs": [],
+      "assets": ["vpn-ivanti"],
+      "tracking": { "status": "fixed", "detected": 100, "resolved": 97, "assignee": "Équipe Réseau", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-5777", "title": "Citrix NetScaler ADC / Gateway : lecture mémoire hors limites (« CitrixBleed 2 »)",
+      "description": "Une validation insuffisante des entrées entraîne une lecture mémoire hors limites sur les appliances configurées en Gateway ou AAA, exposant des jetons de session.",
+      "vendor": "Citrix", "product": "NetScaler ADC", "cwe": "CWE-125", "published": "2025-06-17",
+      "cvss31": null, "cvss40": { "score": 9.3 }, "epss": [0.45, 0.98],
+      "kev": { "added": "2025-07-10", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "NetScaler ADC / Gateway 14.1", "versions": "< 14.1-43.56", "fixed": "14.1-43.56" }],
+      "remediation": "Mettre à jour puis terminer toutes les sessions ICA et PCoIP actives.",
+      "mitigation": "Aucune.",
+      "refs": [],
+      "assets": ["adc-01"],
+      "tracking": { "status": "fixed", "detected": 95, "resolved": 93, "assignee": "Équipe Réseau", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-6543", "title": "Citrix NetScaler ADC / Gateway : débordement mémoire",
+      "description": "Débordement mémoire entraînant un comportement inattendu et un déni de service sur les appliances configurées en Gateway ou AAA.",
+      "vendor": "Citrix", "product": "NetScaler ADC", "cwe": "CWE-119", "published": "2025-06-25",
+      "cvss31": null, "cvss40": { "score": 9.2 }, "epss": [0.3, 0.97],
+      "kev": { "added": "2025-06-30", "ransomware": false }, "poc": false,
+      "affected": [{ "product": "NetScaler ADC / Gateway 14.1", "versions": "< 14.1-47.46", "fixed": "14.1-47.46" }],
+      "remediation": "Mettre à jour vers 14.1-47.46 ou supérieure.",
+      "mitigation": "Aucune.",
+      "refs": [],
+      "assets": ["adc-01"],
+      "tracking": { "status": "fixed", "detected": 95, "resolved": 93, "assignee": "Équipe Réseau", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-20333", "title": "Cisco ASA / FTD : débordement de tampon du serveur web VPN",
+      "description": "Débordement de tampon dans le serveur web VPN permettant à un attaquant authentifié (identifiants VPN valides) d'exécuter du code en tant que root. Chaînée avec CVE-2025-20362 lors d'une campagne attribuée à un acteur étatique.",
+      "vendor": "Cisco", "product": "Adaptive Security Appliance", "cwe": "CWE-120", "published": "2025-09-25",
+      "cvss31": { "score": 9.9, "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.1, 0.93],
+      "kev": { "added": "2025-09-25", "ransomware": false }, "poc": false,
+      "affected": [{ "product": "Cisco ASA / FTD avec services VPN web", "versions": "Voir le Cisco Software Checker", "fixed": "Versions corrigées de septembre 2025" }],
+      "remediation": "Appliquer la version corrigée et suivre les étapes de vérification de la directive d'urgence CISA ED 25-03.",
+      "mitigation": "Aucune.",
+      "refs": [],
+      "assets": ["asa-lyon"],
+      "tracking": { "status": "fixed", "detected": 80, "resolved": 76, "assignee": "Équipe Réseau", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-20362", "title": "Cisco ASA / FTD : absence d'autorisation sur le serveur web VPN",
+      "description": "Des requêtes HTTP forgées permettent d'accéder sans authentification à des URL restreintes du serveur web VPN.",
+      "vendor": "Cisco", "product": "Adaptive Security Appliance", "cwe": "CWE-862", "published": "2025-09-25",
+      "cvss31": { "score": 6.5, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L" }, "epss": [0.35, 0.97],
+      "kev": { "added": "2025-09-25", "ransomware": false }, "poc": false,
+      "affected": [{ "product": "Cisco ASA / FTD avec services VPN web", "versions": "Voir le Cisco Software Checker", "fixed": "Versions corrigées de septembre 2025" }],
+      "remediation": "Appliquer la version corrigée.",
+      "mitigation": "Aucune.",
+      "refs": [],
+      "assets": ["asa-lyon"],
+      "tracking": { "status": "fixed", "detected": 80, "resolved": 76, "assignee": "Équipe Réseau", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-10035", "title": "GoAnywhere MFT : désérialisation dans le License Servlet",
+      "description": "Une signature de réponse de licence forgée permet de désérialiser un objet arbitraire et d'injecter des commandes. Exploitée pour déployer un rançongiciel.",
+      "vendor": "Fortra", "product": "GoAnywhere MFT", "cwe": "CWE-502", "published": "2025-09-18",
+      "cvss31": { "score": 10.0, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.5, 0.98],
+      "kev": { "added": "2025-09-29", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "GoAnywhere MFT", "versions": "≤ 7.8.3", "fixed": "7.8.4 (ou Sustain Release 7.6.3)" }],
+      "remediation": "Mettre à jour vers 7.8.4 et vérifier les journaux d'erreurs « SignedObject.getObject ».",
+      "mitigation": "Ne pas exposer la console d'administration sur Internet.",
+      "refs": [],
+      "assets": ["mft-01"],
+      "tracking": { "status": "fixed", "detected": 75, "resolved": 72, "assignee": "Équipe Intégration", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-24813", "title": "Apache Tomcat : équivalence de chemin via PUT partiel",
+      "description": "Le traitement des requêtes PUT partielles peut permettre une exécution de code ou une divulgation d'informations, uniquement si l'écriture est activée sur le servlet par défaut (non par défaut).",
+      "vendor": "Apache", "product": "Tomcat", "cwe": "CWE-44", "published": "2025-03-10",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.9, 0.99],
+      "kev": { "added": "2025-04-01", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "Apache Tomcat 9 / 10.1 / 11", "versions": "9.0.0.M1–9.0.98, 10.1.0-M1–10.1.34, 11.0.0-M1–11.0.2", "fixed": "9.0.99, 10.1.35, 11.0.3" }],
+      "remediation": "Mettre à jour Tomcat en 9.0.99 ou supérieure.",
+      "mitigation": "Laisser readonly=true sur le servlet par défaut (configuration par défaut).",
+      "refs": [{ "url": "https://tomcat.apache.org/security-9.html", "label": "Apache Tomcat 9 – sécurité" }],
+      "assets": ["portail-web"],
+      "tracking": { "status": "not_applicable", "detected": 90, "resolved": 89, "assignee": "Équipe Applications", "notes": [
+        { "d": 89, "author": "Équipe Applications", "body": "Non applicable : servlet par défaut en lecture seule (readonly=true). Montée en 9.0.99 tout de même inscrite au prochain cycle." }
+      ] }
+    },
+    {
+      "id": "CVE-2025-29927", "title": "Next.js : contournement de l'autorisation dans le middleware",
+      "description": "L'en-tête interne x-middleware-subrequest peut être fourni par un client pour sauter l'exécution du middleware, contournant les contrôles d'authentification qui y sont implémentés.",
+      "vendor": "Vercel", "product": "Next.js", "cwe": "CWE-285", "published": "2025-03-21",
+      "cvss31": { "score": 9.1, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N" }, "epss": [0.89, 0.99],
+      "kev": null, "poc": true,
+      "affected": [{ "product": "Next.js", "versions": "11.1.4 à 15.2.2 (auto-hébergé)", "fixed": "12.3.5, 13.5.9, 14.2.25, 15.2.3" }],
+      "remediation": "Mettre à jour Next.js en 15.2.3 ou supérieure.",
+      "mitigation": "Supprimer l'en-tête x-middleware-subrequest au niveau du reverse-proxy / WAF.",
+      "refs": [],
+      "assets": ["web-shop"],
+      "tracking": { "status": "fixed", "detected": 70, "resolved": 66, "assignee": "Équipe Web", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-1974", "title": "ingress-nginx : exécution de code via le contrôleur d'admission (« IngressNightmare »)",
+      "description": "Un attaquant ayant accès au réseau des pods peut injecter une configuration NGINX via le webhook d'admission et exécuter du code dans le contrôleur, avec accès aux secrets de tout le cluster.",
+      "vendor": "Kubernetes", "product": "ingress-nginx", "cwe": null, "published": "2025-03-24",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.85, 0.99],
+      "kev": null, "poc": true,
+      "affected": [{ "product": "ingress-nginx", "versions": "< 1.11.5, 1.12.0", "fixed": "1.11.5, 1.12.1" }],
+      "remediation": "Mettre à jour le contrôleur en 1.11.5 / 1.12.1.",
+      "mitigation": "Désactiver le webhook d'admission ou restreindre son accès par NetworkPolicy.",
+      "refs": [],
+      "assets": ["k8s-ingress"],
+      "tracking": { "status": "fixed", "detected": 85, "resolved": 82, "assignee": "Équipe DevOps", "notes": [] }
+    },
+    {
+      "id": "CVE-2024-23897", "title": "Jenkins : lecture de fichiers arbitraires via le CLI",
+      "description": "L'analyseur de commandes du CLI remplace « @fichier » par le contenu du fichier, permettant de lire des fichiers du contrôleur (jusqu'à l'exécution de code selon la configuration).",
+      "vendor": "Jenkins", "product": "Jenkins", "cwe": "CWE-27", "published": "2024-01-24",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.97, 0.99],
+      "kev": { "added": "2024-08-19", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "Jenkins", "versions": "≤ 2.441, LTS ≤ 2.426.2", "fixed": "2.442, LTS 2.426.3" }],
+      "remediation": "Mettre à jour Jenkins (LTS 2.426.3 ou supérieure).",
+      "mitigation": "Désactiver l'accès au CLI.",
+      "refs": [{ "url": "https://www.jenkins.io/security/advisory/2024-01-24/", "label": "Avis Jenkins" }],
+      "assets": ["jenkins-ci"],
+      "tracking": { "status": "fixed", "detected": 110, "resolved": 100, "assignee": "Équipe DevOps", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-32433", "title": "Erlang/OTP SSH : exécution de code non authentifiée",
+      "description": "Le serveur SSH d'Erlang/OTP traite certains messages de connexion avant authentification, permettant l'exécution de code arbitraire.",
+      "vendor": "Erlang", "product": "Erlang/OTP", "cwe": "CWE-306", "published": "2025-04-16",
+      "cvss31": { "score": 10.0, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.6, 0.98],
+      "kev": { "added": "2025-06-09", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "Erlang/OTP (application ssh)", "versions": "< 25.3.2.20, < 26.2.5.11, < 27.3.3", "fixed": "25.3.2.20, 26.2.5.11, 27.3.3" }],
+      "remediation": "Mettre à jour Erlang/OTP.",
+      "mitigation": "Désactiver le démon SSH Erlang ou le filtrer.",
+      "refs": [],
+      "assets": ["rabbitmq"],
+      "tracking": { "status": "not_applicable", "detected": 100, "resolved": 98, "assignee": "Équipe Intégration", "notes": [
+        { "d": 98, "author": "Équipe Intégration", "body": "Non applicable : RabbitMQ n'active pas le démon SSH Erlang (vérifié sur les 3 nœuds). Mise à jour OTP planifiée avec la prochaine version RabbitMQ." }
+      ] }
+    },
+    {
+      "id": "CVE-2021-21974", "title": "VMware ESXi : débordement de tas dans OpenSLP",
+      "description": "Débordement de tas dans le service OpenSLP (port 427) permettant l'exécution de code. Massivement exploitée en 2023 (campagne de rançongiciel « ESXiArgs »).",
+      "vendor": "VMware", "product": "ESXi", "cwe": "CWE-122", "published": "2021-02-24",
+      "cvss31": { "score": 8.8, "vector": "CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.93, 0.99],
+      "kev": null, "exploited": true, "exploitSources": ["Rapports publics (campagne ESXiArgs, 2023)"], "poc": true,
+      "affected": [{ "product": "VMware ESXi 7.0", "versions": "Avant ESXi70U1c-17325551", "fixed": "ESXi70U1c-17325551" }],
+      "remediation": "Mettre à jour ESXi.",
+      "mitigation": "Désactiver le service SLP.",
+      "refs": [],
+      "assets": ["esxi-cluster"],
+      "tracking": { "status": "not_applicable", "detected": 108, "resolved": 108, "assignee": "Équipe Infrastructure", "notes": [
+        { "d": 108, "author": "Équipe Infrastructure", "body": "Faux positif du scanner : 7.0 U3 est postérieure au correctif et SLP est désactivé." }
+      ] }
+    },
+    {
+      "id": "CVE-2024-1086", "title": "Noyau Linux : use-after-free dans nf_tables (élévation de privilèges)",
+      "description": "Un use-after-free dans le composant netfilter nf_tables permet à un utilisateur local d'obtenir les privilèges root. Exploit public fiable, utilisé par des rançongiciels.",
+      "vendor": "Linux", "product": "Kernel", "cwe": "CWE-416", "published": "2024-01-31",
+      "cvss31": { "score": 7.8, "vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.1, 0.93],
+      "kev": { "added": "2024-05-30", "ransomware": true }, "poc": true,
+      "affected": [{ "product": "Noyau Linux", "versions": "3.15 à 6.8-rc1 (selon backports)", "fixed": "5.15.149, 6.1.76, 6.6.15 et correctifs distribution" }],
+      "remediation": "Appliquer le noyau corrigé de la distribution et redémarrer.",
+      "mitigation": "Désactiver les espaces de noms utilisateurs non privilégiés.",
+      "refs": [],
+      "assets": ["linux-legacy"],
+      "tracking": { "status": "fixed", "detected": 106, "resolved": 90, "assignee": "Équipe Linux", "notes": [] }
+    },
+    {
+      "id": "CVE-2023-4911", "title": "glibc : débordement dans ld.so via GLIBC_TUNABLES (« Looney Tunables »)",
+      "description": "Un débordement de tampon dans le chargeur dynamique lors du traitement de GLIBC_TUNABLES permet une élévation de privilèges locale via les binaires SUID.",
+      "vendor": "GNU", "product": "glibc", "cwe": "CWE-122", "published": "2023-10-03",
+      "cvss31": { "score": 7.8, "vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.7, 0.98],
+      "kev": { "added": "2023-11-21", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "glibc", "versions": "2.34 à 2.38", "fixed": "Paquets corrigés des distributions" }],
+      "remediation": "Mettre à jour le paquet libc6.",
+      "mitigation": "Aucune simple (filtrage de GLIBC_TUNABLES via SystemTap possible).",
+      "refs": [],
+      "assets": ["linux-legacy"],
+      "tracking": { "status": "fixed", "detected": 106, "resolved": 95, "assignee": "Équipe Linux", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-32463", "title": "sudo : élévation de privilèges via l'option --chroot",
+      "description": "L'option -R/--chroot conduit sudo à charger /etc/nsswitch.conf depuis un répertoire contrôlé par l'utilisateur, permettant à un utilisateur local d'obtenir root.",
+      "vendor": "sudo project", "product": "sudo", "cwe": "CWE-829", "published": "2025-06-30",
+      "cvss31": { "score": 9.3, "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.08, 0.92],
+      "kev": { "added": "2025-09-29", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "sudo", "versions": "1.9.14 à 1.9.17", "fixed": "1.9.17p1" }],
+      "remediation": "Mettre à jour le paquet sudo.",
+      "mitigation": "Aucune.",
+      "refs": [],
+      "assets": ["linux-app"],
+      "tracking": { "status": "fixed", "detected": 40, "resolved": 33, "assignee": "Équipe Linux", "notes": [] }
+    },
+    {
+      "id": "CVE-2024-38063", "title": "Windows TCP/IP : exécution de code à distance via IPv6",
+      "description": "Un dépassement d'entier dans le traitement de paquets IPv6 permet une exécution de code à distance sans authentification ni interaction.",
+      "vendor": "Microsoft", "product": "Windows", "cwe": "CWE-191", "published": "2024-08-13",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.08, 0.92],
+      "kev": null, "poc": true,
+      "affected": [{ "product": "Windows 10 / 11 / Server 2008 à 2022", "versions": "Avant les mises à jour d'août 2024", "fixed": "Mises à jour cumulatives d'août 2024" }],
+      "remediation": "Déployer la mise à jour cumulative.",
+      "mitigation": "Désactiver IPv6 si non utilisé.",
+      "refs": [{ "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2024-38063", "label": "Microsoft MSRC" }],
+      "assets": ["postes-win"],
+      "tracking": { "status": "fixed", "detected": 100, "resolved": 88, "assignee": "Équipe Poste de travail", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-21298", "title": "Windows OLE : exécution de code à distance (aperçu d'e-mail)",
+      "description": "Une vulnérabilité de type use-after-free dans Windows OLE permet l'exécution de code à l'ouverture ou à la prévisualisation d'un message RTF piégé dans Outlook.",
+      "vendor": "Microsoft", "product": "Windows", "cwe": "CWE-416", "published": "2025-01-14",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.05, 0.89],
+      "kev": null, "poc": true,
+      "affected": [{ "product": "Windows 10 / 11 / Server", "versions": "Avant les mises à jour de janvier 2025", "fixed": "Mises à jour cumulatives de janvier 2025" }],
+      "remediation": "Déployer la mise à jour cumulative.",
+      "mitigation": "Lire les e-mails en texte brut dans Outlook.",
+      "refs": [{ "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2025-21298", "label": "Microsoft MSRC" }],
+      "assets": ["postes-win"],
+      "tracking": { "status": "fixed", "detected": 100, "resolved": 88, "assignee": "Équipe Poste de travail", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-53770", "title": "SharePoint Server : désérialisation non authentifiée (« ToolShell »)",
+      "description": "Désérialisation de données non fiables dans SharePoint Server on-premise permettant l'exécution de code sans authentification et le vol des clés machine ASP.NET. Exploitation massive en juillet 2025.",
+      "vendor": "Microsoft", "product": "SharePoint Server", "cwe": "CWE-502", "published": "2025-07-20",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.8, 0.99],
+      "kev": { "added": "2025-07-20", "ransomware": true }, "poc": true,
+      "affected": [{ "product": "SharePoint Server 2016 / 2019 / Subscription Edition", "versions": "Avant les correctifs d'urgence de juillet 2025", "fixed": "Mises à jour de sécurité de juillet 2025" }],
+      "remediation": "Installer le correctif, activer AMSI en mode complet, faire tourner les clés machine ASP.NET puis redémarrer IIS.",
+      "mitigation": "Déconnecter le serveur d'Internet tant que le correctif et la rotation des clés ne sont pas appliqués.",
+      "refs": [{ "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2025-53770", "label": "Microsoft MSRC" }],
+      "assets": ["sharepoint"],
+      "tracking": { "status": "fixed", "detected": 95, "resolved": 94, "assignee": "Équipe Collaboratif", "notes": [
+        { "d": 94, "author": "Équipe Collaboratif", "body": "Correctif appliqué, clés machine renouvelées, chasse aux webshells (spinstall0.aspx) négative." }
+      ] }
+    },
+    {
+      "id": "CVE-2025-31324", "title": "SAP NetWeaver Visual Composer : téléversement non authentifié",
+      "description": "Le composant Metadata Uploader de Visual Composer ne contrôle pas l'autorisation, permettant de téléverser des fichiers exécutables (webshells) sans authentification.",
+      "vendor": "SAP", "product": "NetWeaver Visual Composer", "cwe": "CWE-434", "published": "2025-04-24",
+      "cvss31": { "score": 10.0, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.8, 0.99],
+      "kev": { "added": "2025-04-29", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "SAP NetWeaver (VCFRAMEWORK)", "versions": "7.50", "fixed": "Note de sécurité SAP d'avril 2025" }],
+      "remediation": "Appliquer la note de sécurité SAP et rechercher des fichiers .jsp/.java inattendus dans les répertoires servlet_jsp.",
+      "mitigation": "Désactiver Visual Composer ou bloquer l'accès à /developmentserver/metadatauploader.",
+      "refs": [],
+      "assets": ["sap-rh"],
+      "tracking": { "status": "fixed", "detected": 88, "resolved": 84, "assignee": "Équipe SAP", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-61882", "title": "Oracle E-Business Suite : exécution de code à distance non authentifiée",
+      "description": "Vulnérabilité du composant BI Publisher Integration (Concurrent Processing) permettant une prise de contrôle sans authentification via HTTP. Exploitée lors d'une campagne d'extorsion de données.",
+      "vendor": "Oracle", "product": "E-Business Suite", "cwe": null, "published": "2025-10-05",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.7, 0.98],
+      "kev": { "added": "2025-10-06", "ransomware": true }, "poc": true,
+      "affected": [{ "product": "Oracle E-Business Suite", "versions": "12.2.3 à 12.2.14", "fixed": "Oracle Security Alert d'octobre 2025" }],
+      "remediation": "Appliquer le correctif de l'alerte de sécurité Oracle (prérequis : CPU d'octobre 2023).",
+      "mitigation": "Restreindre l'accès HTTP à EBS aux réseaux internes.",
+      "refs": [],
+      "assets": ["oracle-ebs"],
+      "tracking": { "status": "fixed", "detected": 60, "resolved": 58, "assignee": "Équipe ERP", "notes": [] }
+    },
+    {
+      "id": "CVE-2023-22515", "title": "Confluence Data Center : contrôle d'accès défaillant (création d'administrateurs)",
+      "description": "Un attaquant non authentifié peut créer des comptes administrateurs Confluence non autorisés.",
+      "vendor": "Atlassian", "product": "Confluence Data Center", "cwe": null, "published": "2023-10-04",
+      "cvss31": { "score": 10.0, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H" }, "epss": [0.97, 0.99],
+      "kev": { "added": "2023-10-05", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "Confluence Data Center / Server", "versions": "8.0.0 à 8.5.1", "fixed": "8.3.3, 8.4.3, 8.5.2" }],
+      "remediation": "Mettre à jour Confluence.",
+      "mitigation": "Bloquer l'accès aux points de terminaison /setup/*.",
+      "refs": [],
+      "assets": ["confluence"],
+      "tracking": { "status": "fixed", "detected": 110, "resolved": 108, "assignee": "Équipe Collaboratif", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-24054", "title": "Windows NTLM : divulgation de hachage via fichier .library-ms",
+      "description": "La simple extraction ou manipulation d'un fichier .library-ms piégé déclenche une authentification SMB sortante et divulgue le hachage NTLM de l'utilisateur.",
+      "vendor": "Microsoft", "product": "Windows", "cwe": "CWE-73", "published": "2025-03-11",
+      "cvss31": { "score": 6.5, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N" }, "epss": [0.5, 0.98],
+      "kev": { "added": "2025-04-17", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "Windows 10 / 11 / Server", "versions": "Avant les mises à jour de mars 2025", "fixed": "Mises à jour cumulatives de mars 2025" }],
+      "remediation": "Déployer la mise à jour cumulative.",
+      "mitigation": "Bloquer le SMB sortant (TCP 445) vers Internet ; restreindre NTLM.",
+      "refs": [{ "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2025-24054", "label": "Microsoft MSRC" }],
+      "assets": ["postes-win"],
+      "tracking": { "status": "fixed", "detected": 96, "resolved": 80, "assignee": "Équipe Poste de travail", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-29824", "title": "Windows CLFS : use-after-free (élévation de privilèges)",
+      "description": "Un use-after-free dans le pilote Common Log File System permet à un utilisateur local d'obtenir les privilèges SYSTEM. Exploitée lors d'attaques par rançongiciel.",
+      "vendor": "Microsoft", "product": "Windows", "cwe": "CWE-416", "published": "2025-04-08",
+      "cvss31": { "score": 7.8, "vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.05, 0.89],
+      "kev": { "added": "2025-04-08", "ransomware": true }, "poc": false,
+      "affected": [{ "product": "Windows 10 / 11 / Server", "versions": "Avant les mises à jour d'avril 2025", "fixed": "Mises à jour cumulatives d'avril 2025" }],
+      "remediation": "Déployer la mise à jour cumulative.",
+      "mitigation": "Aucune.",
+      "refs": [{ "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2025-29824", "label": "Microsoft MSRC" }],
+      "assets": ["postes-win"],
+      "tracking": { "status": "fixed", "detected": 96, "resolved": 80, "assignee": "Équipe Poste de travail", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-6554", "title": "Google Chrome V8 : confusion de type",
+      "description": "Une confusion de type dans le moteur JavaScript V8 permet une lecture/écriture arbitraire via une page web piégée. Exploitée avant correctif.",
+      "vendor": "Google", "product": "Chrome", "cwe": "CWE-843", "published": "2025-06-30",
+      "cvss31": { "score": 8.1 }, "epss": [0.05, 0.89],
+      "kev": { "added": "2025-07-02", "ransomware": false }, "poc": false,
+      "affected": [{ "product": "Google Chrome", "versions": "< 138.0.7204.96", "fixed": "138.0.7204.96" }],
+      "remediation": "Forcer la mise à jour et le redémarrage du navigateur.",
+      "mitigation": "Aucune.",
+      "refs": [],
+      "assets": ["navigateurs"],
+      "tracking": { "status": "fixed", "detected": 50, "resolved": 48, "assignee": "Équipe Poste de travail", "notes": [] }
+    },
+    {
+      "id": "CVE-2025-4664", "title": "Google Chrome Loader : application insuffisante de la politique de sécurité",
+      "description": "Une politique insuffisamment appliquée dans le chargeur permet à une page malveillante de faire fuiter des données inter-origines via l'en-tête Link.",
+      "vendor": "Google", "product": "Chrome", "cwe": "CWE-346", "published": "2025-05-14",
+      "cvss31": { "score": 4.3, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:N" }, "epss": [0.1, 0.93],
+      "kev": { "added": "2025-05-15", "ransomware": false }, "poc": true,
+      "affected": [{ "product": "Google Chrome", "versions": "< 136.0.7103.113", "fixed": "136.0.7103.113" }],
+      "remediation": "Forcer la mise à jour du navigateur.",
+      "mitigation": "Aucune.",
+      "refs": [],
+      "assets": ["navigateurs"],
+      "tracking": { "status": "fixed", "detected": 104, "resolved": 100, "assignee": "Équipe Poste de travail", "notes": [] }
+    },
+    {
+      "id": "CVE-2023-38545", "title": "curl : débordement de tas lors de la négociation SOCKS5",
+      "description": "Un nom d'hôte trop long lors d'une connexion via un proxy SOCKS5 avec résolution distante peut provoquer un débordement de tas.",
+      "vendor": "curl", "product": "curl", "cwe": "CWE-787", "published": "2023-10-18",
+      "cvss31": { "score": 9.8, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }, "epss": [0.2, 0.95],
+      "kev": null, "poc": true,
+      "affected": [{ "product": "curl / libcurl", "versions": "7.69.0 à 8.3.0", "fixed": "8.4.0" }],
+      "remediation": "Mettre à jour les paquets curl / libcurl.",
+      "mitigation": "Ne pas utiliser de proxy SOCKS5 avec résolution distante (socks5h).",
+      "refs": [{ "url": "https://curl.se/docs/CVE-2023-38545.html", "label": "Avis curl" }],
+      "assets": ["linux-legacy"],
+      "tracking": { "status": "fixed", "detected": 106, "resolved": 95, "assignee": "Équipe Linux", "notes": [] }
+    },
+    {
+      "id": "CVE-2023-38546", "title": "curl : injection de cookies avec le fichier « none »",
+      "description": "La duplication d'un handle libcurl peut charger un fichier de cookies nommé « none » depuis le répertoire courant, permettant une injection de cookies dans des conditions rares.",
+      "vendor": "curl", "product": "curl", "cwe": "CWE-73", "published": "2023-10-18",
+      "cvss31": { "score": 3.7, "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N" }, "epss": [0.003, 0.55],
+      "kev": null, "poc": false,
+      "affected": [{ "product": "libcurl", "versions": "7.9.1 à 8.3.0", "fixed": "8.4.0" }],
+      "remediation": "Mettre à jour les paquets curl / libcurl.",
+      "mitigation": "Aucune nécessaire en pratique.",
+      "refs": [{ "url": "https://curl.se/docs/CVE-2023-38546.html", "label": "Avis curl" }],
+      "assets": ["linux-legacy"],
+      "tracking": { "status": "fixed", "detected": 106, "resolved": 95, "assignee": "Équipe Linux", "notes": [] }
+    },
+    {
+      "id": "CVE-2024-4067", "title": "micromatch : déni de service par expression régulière (ReDoS)",
+      "description": "Une expression régulière gourmande dans micromatch.braces() peut provoquer une consommation CPU excessive sur une entrée malveillante.",
+      "vendor": "micromatch", "product": "micromatch", "cwe": "CWE-1333", "published": "2024-05-14",
+      "cvss31": { "score": 5.3, "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L" }, "epss": [0.002, 0.4],
+      "kev": null, "poc": true,
+      "affected": [{ "product": "micromatch", "versions": "< 4.0.8", "fixed": "4.0.8" }],
+      "remediation": "Mettre à jour micromatch en 4.0.8.",
+      "mitigation": "Dépendance de build : aucune exposition en production.",
+      "refs": [],
+      "assets": ["web-shop"],
+      "tracking": { "status": "not_applicable", "detected": 18, "resolved": 17, "assignee": "Équipe Web", "notes": [
+        { "d": 17, "author": "Équipe Web", "body": "Non applicable : dépendance de développement uniquement (outillage de build), absente de l'image de production." }
+      ] }
+    }
+  ]
+}

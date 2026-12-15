@@ -1,0 +1,251 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { config, ROOT } from './src/config.js';
+import { getSetting, openDb, parseJson, setSetting } from './src/db.js';
+import {
+  addNote, bulkUpdate, cveDetail, importAssets, loadAssets, loadEnriched, meta, refreshPriorities, updateTracking,
+} from './src/repository.js';
+import { HttpError, dashboardFor, exportCsv, listPage } from './src/shared/model.js';
+import {
+  digestTick, evaluateRules, listAlertEvents, listChannels, listRules, publicChannel, saveChannel, saveRule, sendDigest, testChannel,
+} from './src/alerts/engine.js';
+import { SOURCES, runSync, syncState } from './src/ingest/sync.js';
+import { isEmpty, seedDemo } from './src/seed.js';
+import { DEFAULT_SLA_DAYS } from './src/shared/scoring.js';
+
+const db = openDb(config.dbPath);
+if (isEmpty(db)) {
+  const r = await seedDemo(db, { quiet: true });
+  console.log(`[seed] jeu de démonstration chargé : ${r.cves} CVE, ${r.assets} actifs, ${r.rules} règles, ${r.channels} canaux`);
+} else {
+  refreshPriorities(db);
+}
+
+/* ------------------------------------------------------------------ */
+/* Utilitaires HTTP                                                     */
+/* ------------------------------------------------------------------ */
+
+const SECURITY_HEADERS = {
+  'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'x-frame-options': 'DENY',
+  'cross-origin-opener-policy': 'same-origin',
+};
+
+function send(res, status, body, headers = {}) {
+  const isBuf = Buffer.isBuffer(body) || typeof body === 'string';
+  const payload = isBuf ? body : JSON.stringify(body);
+  res.writeHead(status, {
+    ...SECURITY_HEADERS,
+    'content-type': isBuf ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    ...headers,
+  });
+  res.end(payload);
+}
+
+async function readJson(req) {
+  if (!/application\/json/.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'Content-Type application/json requis');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 2_000_000) throw new HttpError(413, 'Corps de requête trop volumineux');
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { throw new HttpError(400, 'JSON invalide'); }
+}
+
+/** Protection CSRF : les requêtes modifiantes doivent venir de la même origine. */
+function checkOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return;
+  let host;
+  try { host = new URL(origin).host; } catch { throw new HttpError(403, 'Origine invalide'); }
+  if (host !== req.headers.host) throw new HttpError(403, 'Origine non autorisée');
+}
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon' };
+const STATIC_ROOTS = { '/shared/': path.join(ROOT, 'src', 'shared'), '/': path.join(ROOT, 'public') };
+
+function serveStatic(req, res, pathname) {
+  const prefix = pathname.startsWith('/shared/') ? '/shared/' : '/';
+  const base = STATIC_ROOTS[prefix];
+  const rel = decodeURIComponent(pathname.slice(prefix.length)) || 'index.html';
+  const file = path.resolve(base, rel);
+  if (!file.startsWith(base + path.sep) && file !== base) return send(res, 403, 'Interdit');
+  fs.readFile(file, (err, buf) => {
+    if (err) return send(res, 404, 'Introuvable');
+    res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': MIME[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+    res.end(buf);
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Routes API                                                           */
+/* ------------------------------------------------------------------ */
+
+const routes = [];
+const route = (method, pattern, handler) => routes.push({ method, re: new RegExp(`^${pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`), handler });
+
+route('GET', '/api/health', () => ({ status: 'ok', time: new Date().toISOString() }));
+route('GET', '/api/meta', () => meta(db));
+// La météo et les indicateurs décrivent tout le cycle de vie : le filtre de statut ne s'applique qu'à la liste.
+route('GET', '/api/dashboard', ({ url }) => dashboardFor(loadEnriched(db), loadAssets(db), url.searchParams));
+
+route('GET', '/api/cves', ({ url }) => listPage(loadEnriched(db), url.searchParams));
+
+// Traitement groupé (statut, assignation, note) de plusieurs CVE
+route('PATCH', '/api/cves', async ({ req }) => {
+  const r = bulkUpdate(db, await readJson(req));
+  const items = refreshPriorities(db);
+  evaluateRules(db, { items }).catch((e) => console.error('[alertes]', e));
+  return r;
+});
+
+route('GET', '/api/cves/export.csv', ({ url, res }) => {
+  send(res, 200, exportCsv(loadEnriched(db), url.searchParams), {
+    'content-type': 'text/csv; charset=utf-8',
+    'content-disposition': `attachment; filename="veille-cve-${new Date().toISOString().slice(0, 10)}.csv"`,
+  });
+});
+
+route('GET', '/api/cves/:id', ({ params }) => {
+  const d = cveDetail(db, params.id);
+  if (!d) throw new HttpError(404, 'CVE inconnue');
+  return d;
+});
+
+route('PATCH', '/api/cves/:id', async ({ params, req }) => {
+  updateTracking(db, params.id, await readJson(req));
+  const items = refreshPriorities(db);
+  evaluateRules(db, { items }).catch((e) => console.error('[alertes]', e));
+  return cveDetail(db, params.id);
+});
+
+route('POST', '/api/cves/:id/notes', async ({ params, req }) => {
+  addNote(db, params.id, await readJson(req));
+  return cveDetail(db, params.id);
+});
+
+route('GET', '/api/assets', () => loadAssets(db));
+route('POST', '/api/assets/import', async ({ req }) => {
+  const r = importAssets(db, await readJson(req));
+  refreshPriorities(db);
+  return r;
+});
+
+route('GET', '/api/rules', () => listRules(db));
+route('POST', '/api/rules', async ({ req }) => ({ id: saveRule(db, await readJson(req)) }));
+route('PUT', '/api/rules/:id', async ({ params, req }) => ({ id: saveRule(db, await readJson(req), Number(params.id)) }));
+route('DELETE', '/api/rules/:id', ({ params }) => {
+  if (!db.prepare('DELETE FROM alert_rule WHERE id = ?').run(Number(params.id)).changes) throw new HttpError(404, 'Règle inconnue');
+  return { deleted: true };
+});
+
+route('GET', '/api/channels', () => listChannels(db).map(publicChannel));
+route('POST', '/api/channels', async ({ req }) => ({ id: saveChannel(db, await readJson(req)) }));
+route('PUT', '/api/channels/:id', async ({ params, req }) => ({ id: saveChannel(db, await readJson(req), Number(params.id)) }));
+route('DELETE', '/api/channels/:id', ({ params }) => {
+  const id = Number(params.id);
+  if (!db.prepare('DELETE FROM channel WHERE id = ?').run(id).changes) throw new HttpError(404, 'Canal inconnu');
+  for (const r of listRules(db)) {
+    if (r.channel_ids.includes(id)) db.prepare('UPDATE alert_rule SET channel_ids = ? WHERE id = ?').run(JSON.stringify(r.channel_ids.filter((c) => c !== id)), r.id);
+  }
+  return { deleted: true };
+});
+route('POST', '/api/channels/:id/test', ({ params }) => testChannel(db, params.id));
+
+route('GET', '/api/alerts', ({ url }) => {
+  const events = listAlertEvents(db, Math.min(Number(url.searchParams.get('limit')) || 200, 1000));
+  return { pending_digest: db.prepare(`SELECT COUNT(*) AS n FROM alert_event WHERE status = 'pending_digest'`).get().n, last_digest: getSetting(db, 'last_digest_date'), events };
+});
+route('POST', '/api/alerts/evaluate', async () => evaluateRules(db, { items: refreshPriorities(db) }));
+route('POST', '/api/alerts/digest', () => sendDigest(db));
+
+route('GET', '/api/sources', () => ({
+  sources: Object.entries(SOURCES).map(([key, s]) => {
+    const last = db.prepare('SELECT * FROM ingestion_run WHERE source = ? ORDER BY id DESC LIMIT 1').get(key);
+    return { key, ...s, last: last ? { ...last, stats: parseJson(last.stats, {}) } : null };
+  }),
+  runs: db.prepare('SELECT * FROM ingestion_run ORDER BY id DESC LIMIT 30').all().map((r) => ({ ...r, stats: parseJson(r.stats, {}) })),
+  sync: syncState(),
+  auto_sync: config.autoSync ? config.syncIntervalMin : 0,
+  nvd_api_key: Boolean(config.nvdApiKey),
+  smtp_configured: Boolean(config.smtp.host),
+  digest_hour: config.digestHour,
+  watch_keywords: getSetting(db, 'watch_keywords'),
+  sla_days: getSetting(db, 'sla_days'),
+}));
+
+route('POST', '/api/sync', async ({ req }) => {
+  const body = await readJson(req);
+  const sources = (Array.isArray(body.sources) ? body.sources : ['kev', 'nvd', 'epss']).filter((s) => s in SOURCES);
+  if (syncState().running) throw new HttpError(409, 'Une synchronisation est déjà en cours');
+  runSync(db, sources).catch((e) => console.error('[sync]', e));
+  return { started: true, sources };
+});
+
+route('PUT', '/api/settings', async ({ req }) => {
+  const body = await readJson(req);
+  if (Array.isArray(body.watch_keywords)) {
+    setSetting(db, 'watch_keywords', body.watch_keywords.map((k) => String(k).trim().slice(0, 60)).filter(Boolean).slice(0, 100));
+  }
+  if (body.sla_days && typeof body.sla_days === 'object') {
+    const sla = { ...DEFAULT_SLA_DAYS };
+    for (const k of Object.keys(sla)) {
+      const v = Number(body.sla_days[k]);
+      if (Number.isInteger(v) && v > 0 && v <= 3650) sla[k] = v;
+    }
+    setSetting(db, 'sla_days', sla);
+  }
+  return { watch_keywords: getSetting(db, 'watch_keywords'), sla_days: getSetting(db, 'sla_days') };
+});
+
+/* ------------------------------------------------------------------ */
+/* Serveur                                                              */
+/* ------------------------------------------------------------------ */
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
+  try {
+    if (!url.pathname.startsWith('/api/')) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Méthode non autorisée');
+      return serveStatic(req, res, url.pathname);
+    }
+    if (req.method !== 'GET') checkOrigin(req);
+    for (const r of routes) {
+      if (r.method !== req.method) continue;
+      const m = url.pathname.match(r.re);
+      if (!m) continue;
+      const params = Object.fromEntries(Object.entries(m.groups ?? {}).map(([k, v]) => [k, decodeURIComponent(v)]));
+      const out = await r.handler({ req, res, url, params });
+      if (!res.headersSent) send(res, 200, out);
+      return;
+    }
+    send(res, 404, { error: 'Route inconnue' });
+  } catch (err) {
+    const status = err.status ?? 500;
+    if (status >= 500) console.error(err);
+    if (!res.headersSent) send(res, status, { error: status >= 500 ? 'Erreur interne' : err.message });
+  }
+});
+
+server.listen(config.port, config.host, () => {
+  console.log(`Veille CVE · météo des menaces → http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}`);
+  console.log(`Base : ${config.dbPath}${config.autoSync ? ` · synchronisation auto toutes les ${config.syncIntervalMin} min` : ' · synchronisation auto désactivée (AUTO_SYNC=1 pour l\'activer)'}`);
+});
+
+// Planificateur : digest quotidien + synchronisation périodique optionnelle
+setInterval(() => digestTick(db, config.digestHour).catch((e) => console.error('[digest]', e)), 60_000).unref();
+if (config.autoSync) {
+  const tick = () => runSync(db).catch((e) => console.error('[sync]', e));
+  setTimeout(tick, 5_000).unref();
+  setInterval(tick, config.syncIntervalMin * 60_000).unref();
+}
+
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => { server.close(); db.close(); process.exit(0); });
+}

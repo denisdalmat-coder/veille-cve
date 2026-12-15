@@ -1,0 +1,278 @@
+# Veille CVE · Météo des menaces
+
+Système de veille et d'alerte sur les vulnérabilités (CVE) : ingestion NVD / CISA KEV / FIRST EPSS,
+rapprochement avec l'inventaire, **score de priorité contextuel**, **indice « météo » global et par périmètre**,
+tableau de bord filtrable, fiche de traitement par CVE et moteur d'alertes multicanal (webhook, Slack, Teams, e-mail, digest quotidien).
+
+- **Deux façons de l'utiliser** : un fichier HTML à ouvrir d'un double-clic, sans rien installer, ou un serveur Node.js.
+- Zéro dépendance. Le serveur demande Node.js ≥ 22.15 (SQLite intégré `node:sqlite`, `fetch`, `node:test`). Testé avec Node 26.
+- Jeu de démonstration réaliste chargé au premier lancement : 49 CVE publiques réelles, 25 actifs, 5 règles, 5 canaux.
+
+---
+
+## 1. Démarrage rapide
+
+### 1.1 Sans installation (recommandé pour essayer)
+
+1. Télécharger `Veille-CVE.html` (sur GitHub : ouvrir le fichier, puis bouton *Download raw file*).
+2. Double-cliquer dessus : l'application s'ouvre dans Edge, Chrome ou Firefox.
+
+Une connexion Internet n'est nécessaire que pour synchroniser les sources. Le même fichier est fourni dans `docs/index.html` pour une publication par GitHub Pages (*Settings → Pages → Deploy from a branch → main, /docs*).
+
+| | Fichier HTML | Serveur Node.js |
+|---|---|---|
+| Installation | Aucune | Node.js ≥ 22.15 |
+| Données | Dans ce navigateur, sur ce poste (sauvegarde et restauration par fichier) | Base SQLite |
+| Synchronisation NVD / KEV / EPSS | À la demande, ou toutes les 2 h tant que la page est ouverte ; accès NVD sans clé | Planifiée, clé NVD possible |
+| Slack, Teams, webhook | Envoi direct ; si le service refuse les appels d'une page web, envoi **sans accusé de réception ni signature HMAC** | Envoi confirmé, HMAC, reprises |
+| E-mail | Ouvre un brouillon dans la messagerie | Envoi SMTP |
+| Digest | Bouton « Envoyer maintenant » | Automatique chaque jour |
+
+Le KEV est lu sur le miroir GitHub officiel de la CISA, car cisa.gov refuse les appels depuis une page web. Vider les données de navigation efface la base : télécharger régulièrement une sauvegarde (elle contient aussi les adresses et secrets des canaux).
+
+### 1.2 Avec le serveur Node.js
+
+```bash
+npm start            # http://127.0.0.1:8080 (base data/veille.db créée et peuplée au 1er lancement)
+npm test             # 35 tests : formules, CVSS, SSVC, rapprochement CPE, filtres, alertes, canaux, mode sans serveur
+npm run build        # régénère Veille-CVE.html et docs/index.html après une modification
+npm run seed         # réinitialise la base avec le jeu de démonstration
+npm run sync         # synchronise KEV + NVD + EPSS (ou : npm run sync -- kev epss)
+npm run dev          # redémarrage automatique à chaque modification
+```
+
+Variables d'environnement utiles (toutes facultatives) :
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `HOST` / `PORT` | `127.0.0.1` / `8080` | Adresse d'écoute (locale par défaut : l'application n'a pas d'authentification) |
+| `DB_PATH` | `data/veille.db` | Fichier SQLite |
+| `AUTO_SYNC` / `SYNC_INTERVAL_MIN` | `0` / `120` | Synchronisation automatique des sources |
+| `NVD_API_KEY` | — | Clé NVD (50 requêtes / 30 s au lieu de 5) — [demande gratuite](https://nvd.nist.gov/developers/request-an-api-key) |
+| `NVD_LOOKBACK_DAYS` | `7` | Fenêtre de la première synchronisation NVD |
+| `DIGEST_HOUR` | `8` | Heure locale d'envoi du digest quotidien |
+| `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASS` `SMTP_FROM` | — / 587 | Serveur d'envoi des e-mails (secrets jamais stockés en base) |
+| `PUBLIC_URL` | `http://localhost:8080` | Lien inséré dans les notifications |
+| `HTTP_TIMEOUT_MS` / `HTTP_USER_AGENT` | `30000` / `veille-cve-meteo/1.0` | Appels sortants |
+
+Exemple (PowerShell) : `$env:NVD_API_KEY="…"; $env:AUTO_SYNC="1"; npm start`
+
+---
+
+## 2. Architecture
+
+```
+                ┌──────────────────────── Ingestion (src/ingest) ────────────────────────┐
+ CISA KEV ───►  │ kev.js   exploitation active, rançongiciels, échéances fédérales         │
+ NVD API 2.0 ►  │ nvd.js   incrémental par lastModified, CVSS 3.1/4.0, CWE, CPE             │
+ FIRST EPSS ─►  │ epss.js  probabilité d'exploitation à 30 j (lots de 100 CVE)              │
+                │ matcher.js  rapprochement CPE / nom / mots-clés  →  store.js (upsert)     │
+                └──────────────────────────────┬──────────────────────────────────────────┘
+                                               ▼
+                ┌──────────── Stockage SQLite (src/db.js) ────────────┐
+                │ cve · asset · cve_asset · tracking · activity        │
+                │ alert_rule · channel · alert_event · ingestion_run   │
+                └──────────────┬───────────────────────────┬──────────┘
+                               ▼                           ▼
+   ┌─── Normalisation & scoring (src/shared/scoring.js) ───┐   ┌──── Moteur d'alertes (src/alerts) ────┐
+   │ priorité contextuelle 0-100, niveaux, SLA, météo       │──►│ règles OU/ET, dédup + escalade         │
+   │ (module partagé serveur + navigateur)                  │   │ temps réel / digest → log, webhook,   │
+   └──────────────┬─────────────────────────────────────────┘   │ Slack, Teams, e-mail (SMTP intégré)   │
+                  ▼                                             └────────────────────────────────────────┘
+   ┌──── API REST (server.js, src/repository.js) ────┐
+   │ /api/dashboard · /api/cves · /api/rules · …     │──► Interface web (public/) : météo, KPIs,
+   └─────────────────────────────────────────────────┘    graphiques SVG, liste, fiche CVE, alertes
+```
+
+Pipeline de synchronisation (`src/ingest/sync.js`) : **KEV → enrichissement NVD des CVE importées depuis KEV → NVD incrémental → EPSS → recalcul des priorités → évaluation des règles d'alerte**. Chaque exécution est journalisée (`ingestion_run`) et visible dans l'onglet *Sources & inventaire*.
+
+| Dossier / fichier | Contenu |
+|---|---|
+| `server.js` | Serveur HTTP (API + fichiers statiques), en-têtes de sécurité, planificateur (digest, synchronisation) |
+| `src/shared/scoring.js` | Formules de priorité et de météo, niveaux, SLA, calculateur CVSS 3.1 — servi tel quel au navigateur |
+| `src/shared/model.js` | Filtres, tri, tableau de bord, règles d'alerte, import et export CSV — commun aux deux modes |
+| `src/repository.js` | Accès SQLite : fiche, suivi, traitement groupé, import de l'inventaire |
+| `public/js/local/` | Mode sans serveur : mêmes routes que l'API, données dans le navigateur |
+| `scripts/build-standalone.js` | Assemble le fichier HTML unique |
+| `src/ingest/` | Connecteurs NVD, KEV, EPSS, rapprochement inventaire, client HTTP avec reprises |
+| `src/alerts/` | Règles et évaluation, canaux, client SMTP minimal (TLS implicite / STARTTLS) |
+| `public/` | Interface (HTML/CSS/JS natifs, graphiques SVG faits main, thèmes clair et sombre) |
+| `data/sample-dataset.json` | Jeu de démonstration (voir § 8) |
+| `test/` | Tests `node:test` |
+
+---
+
+## 3. Logique de calcul
+
+### 3.1 Score de priorité (0-100) d'une CVE
+
+```
+P = 100 × (0,45·S + 0,30·T + 0,15·E + 0,10·B) + ajustements
+```
+
+| Facteur | Calcul |
+|---|---|
+| **S — Sévérité** (45 %) | CVSS de base / 10 ; v4.0 si publié, sinon v3.1 ; 0,5 si la CVE n'est pas encore scorée |
+| **T — Menace** (30 %) | 1 si exploitation active (CISA KEV ou autre source). Sinon `max(f(EPSS), 0,5 si PoC public, 0,05)` avec `f(p) = clamp((log10 p + 3) / 3)` : 0,1 % → 0 · 1 % → 0,33 · 10 % → 0,67 · 100 % → 1 (0,1 si EPSS inconnu). L'échelle logarithmique évite d'écraser les EPSS faibles mais significatifs. |
+| **E — Exposition** (15 %) | Pire exposition des actifs touchés : externe 1 · interne 0,6 · isolé 0,3 · inconnue 0,6 |
+| **B — Impact métier** (10 %) | Plus forte criticité des actifs touchés : vital 1 · important 0,8 · modéré 0,6 · faible 0,4 · inconnue 0,6 |
+
+Ajustements : **+5** si la CVE est utilisée par des rançongiciels ; **plancher 90** si exploitée *et* exposée sur Internet ; **plancher 70** si exploitée.
+Exposition et criticité peuvent être corrigées à la main dans la fiche (ex. actif finalement non exposé).
+
+Niveaux : **Critique ≥ 80 · Élevée ≥ 60 · Moyenne ≥ 40 · Faible < 40**. Échéances SLA par défaut (modifiables dans l'interface) : 7 / 30 / 90 / 180 jours après détection.
+
+Exemples tirés du jeu de démonstration : NetScaler CVE-2025-7775 (CVSS 4.0 9,2, KEV, passerelle exposée) → 94 Critique ; Terrapin CVE-2023-48795 (CVSS 5,9, PoC public, bastion exposé) → 70 Élevée ; une CVE 9,8 sans exploitation connue sur un actif isolé et peu critique reste sous 60.
+
+### 3.2 Indice météo (0-100)
+
+```
+W = 100 × (1 − Π (1 − rᵢ))          rᵢ = 0,85 / (1 + e^(−(Pᵢ − 78) / 5)) × statut × SLA   (plafonné à 0,95)
+```
+
+- Chaque CVE contribue par une **courbe logistique** de sa priorité : P = 90 → 0,78 ; P = 70 → 0,14 ; P = 50 → 0,003. Les vulnérabilités moyennes ne « font pas la météo » ; une seule CVE critique exploitée suffit.
+- Agrégation **« au moins un » (noisy-OR)** : l'indice mesure la probabilité qu'au moins une vulnérabilité non traitée soit exploitée — il croît avec le volume *et* la sévérité, sans jamais dépasser 100.
+- **Statut** : Nouveau / En cours = 1 ; Mitigé = 0,25 (risque résiduel) ; Corrigé / Non applicable = 0. **SLA dépassé** : × 1,15.
+- **Niveaux** : 🟥 Tempête critique ≥ 75 · 🟧 Alerte forte ≥ 50 · 🟨 Modérée ≥ 25 · 🟩 Calme < 25.
+- **Garde-fous** : le rouge exige au moins une CVE *Critique* ouverte, l'orange au moins une *Élevée* ouverte ; sinon le niveau est plafonné au cran inférieur (et l'interface l'indique).
+- **Contributeurs** : part de chaque CVE dans `−ln(1 − W/100)` (soit `ln(1 − rᵢ) / Σ ln(1 − rⱼ)`) — l'interface liste les 5 principales et explique ainsi « pourquoi il fait rouge ».
+- **Météo par périmètre** : même calcul, mais la priorité est recalculée avec l'exposition et la criticité des seuls actifs du périmètre.
+- **Historique 90 jours** : reconstitué jour par jour à partir des dates de détection et de résolution (approximation : scores actuels).
+
+Le filtre de statut ne s'applique qu'à la liste ; la météo et les indicateurs suivent les autres filtres (périmètre, éditeur, niveau, dates…).
+
+### 3.3 Décision SSVC
+
+Chaque CVE reçoit une décision **Act / Attend / Track\* / Track** selon l'arbre officiel *CISA Coordinator* 2.0.3, affichée dans la liste et la fiche, filtrable et utilisable dans les règles d'alerte. Elle complète le score sans entrer dans l'indice météo.
+
+Les entrées de l'arbre sont **estimées**, pas évaluées par la CISA :
+
+| Critère | Estimation |
+|---|---|
+| Exploitation | active (KEV ou autre source), preuve de concept publique, aucune |
+| Automatisable | oui si le vecteur CVSS indique réseau, complexité faible, sans privilège ni interaction |
+| Impact technique | total si confidentialité *et* intégrité élevées ; sans vecteur, total si CVSS ≥ 9 |
+| Impact sur la mission | criticité de l'actif : vital = fort ; important ou inconnu = moyen ; sinon faible |
+
+---
+
+## 4. Schéma de données (SQLite)
+
+```
+asset (id PK, name, vendor, product, version, cpe, perimeter, exposure[external|internal|isolated], criticality[1-4], owner)
+cve   (id PK, title, description, vendor, product, cwe, published_at, modified_at,
+       cvss31_score/vector, cvss40_score/vector, cvss_source, epss_score/percentile/date,
+       kev, kev_date_added, kev_due_date, kev_ransomware, exploited, exploit_sources JSON, poc_public,
+       affected JSON[{product, versions, fixed}], remediation, mitigation, refs JSON, source, ingested_at, updated_at)
+cve_asset (cve_id FK, asset_id FK, matched_by[cpe|name|manual|…])           -- n-n CVE ↔ actifs
+tracking  (cve_id PK FK, status[new|in_progress|mitigated|fixed|not_applicable], assignee,
+           detected_at, status_changed_at, resolved_at, exposure_override, criticality_override,
+           priority_score, priority_tier)                                    -- cycle de vie, séparé de la « connaissance »
+activity  (id, cve_id, kind[note|status|alert|ingest|assign], author, body, from_status, to_status, created_at)
+alert_rule  (id, name, enabled, match[any|all], conditions JSON, mode[realtime|digest], channel_ids JSON, …)
+channel     (id, name, type[log|webhook|slack|teams|email], enabled, config JSON)
+alert_event (id, rule_id, cve_id, tier, priority, reasons JSON, mode, status[pending_digest|sent|partial|failed|no_channel],
+             delivery JSON, created_at, delivered_at, UNIQUE(rule_id, cve_id, tier))
+ingestion_run (id, source, started_at, finished_at, status, stats JSON, error)
+setting (key PK, value JSON)   -- sla_days, watch_keywords, last_digest_date, demo
+```
+
+Principes : l'ingestion ne touche jamais `tracking` (le travail des analystes n'est pas écrasé) ; les fiches rédigées localement ne sont pas remplacées par le NVD (seuls scores, exploitation et champs vides sont rafraîchis) ; le score calculé est persisté dans `tracking` pour les consommateurs SQL (BI, SIEM).
+
+---
+
+## 5. Sources de données et fréquences
+
+| Source | Apport | Fréquence | Mise en œuvre |
+|---|---|---|---|
+| **CISA KEV** | Exploitation active confirmée, usage par rançongiciels, action requise | Quotidienne (jours ouvrés) | Fichier JSON complet ; met à jour les CVE suivies et importe les entrées des 30 derniers jours qui touchent l'inventaire (nom éditeur/produit) ou un mot-clé surveillé |
+| **NVD API 2.0** | Nouvelles CVE, CVSS 3.1 / 4.0, CWE, configurations CPE | Toutes les 2 h | Incrémental par `lastModStartDate/EndDate` (fenêtre ≤ 120 j, pages de 2 000, pause 6,5 s sans clé / 0,7 s avec clé) |
+| **FIRST EPSS** | Probabilité d'exploitation à 30 jours et centile | Quotidienne (publication vers 00 h UTC) | API par lots de 100 CVE suivies |
+| À ajouter | Avis éditeurs, CERT-FR, CVE List V5 (cvelistV5), OSV, EUVD (ENISA) | — | Voir § 9 |
+
+Rapprochement avec l'inventaire (`src/shared/matcher.js`) :
+1. **CPE 2.3** : même éditeur et produit, version exacte ou plage `versionStart/End{Including,Excluding}` ; comparaison de versions tolérante (`7.2.10`, `22.7R2.5`, `9.6p1`, `14.1-47.46`, `2.15.0-rc1`) ; une version CPE « - » n'est jamais traitée comme « toutes versions ».
+2. **Nom éditeur / produit** pour KEV, qui ne publie pas de CPE.
+3. **Mots-clés surveillés** : CVE suivie même sans actif (exposition inconnue) — utile car le NVD met souvent plusieurs jours à publier les CPE. L'éditeur est alors déduit du CNA (`psirt@fortinet.com` → Fortinet) ; quand l'analyse NVD arrive, la CVE est automatiquement rattachée aux actifs concernés et sa priorité recalculée.
+
+Le serveur n'envoie aux sources publiques que des requêtes anonymes (aucune donnée d'inventaire ne sort).
+
+---
+
+## 6. Alertes
+
+**Conditions** (combinables en OU / ET) : CVSS min., EPSS min., priorité min., niveaux, décision SSVC, exploitation active, CISA KEV, rançongiciel, exposition, mots-clés, éditeurs, périmètres ; statuts concernés (par défaut Nouveau + En cours).
+
+**Modes** : *temps réel* (une notification par CVE, regroupées au-delà de 3 pour éviter l'inondation) ou *digest quotidien* (envoyé à `DIGEST_HOUR`, une CVE n'y figure qu'une fois par canal).
+
+**Déduplication** : une alerte par (règle, CVE, niveau) ; une nouvelle alerte n'est émise que si le niveau **s'aggrave** (escalade Moyenne → Élevée → Critique). Chaque alerte est tracée dans l'historique de la CVE.
+
+**Canaux** (onglet *Alertes*, bouton « Tester ») :
+
+| Type | Configuration | Format |
+|---|---|---|
+| Journal local | — | Console du serveur (démo, tests) |
+| Webhook | URL + secret HMAC facultatif | `POST` JSON `{type: "cve.alert" | "cve.digest", sent_at, summary, alerts[]}` (chaque alerte : CVE, niveau, priorité, CVSS, EPSS, exploitation, actifs, règle, raisons, lien) ; en-tête `X-Veille-Signature: sha256=<hmac hex du corps>` — à brancher sur un SIEM/SOAR (Splunk HEC via proxy, Sentinel Logic App, TheHive, n8n…) |
+| Slack | URL de webhook entrant | Message Block Kit |
+| Microsoft Teams | URL d'un flux *Workflows* « Publier dans un canal lorsqu'une demande webhook est reçue » | Adaptive Card |
+| E-mail | Destinataires ; serveur via `SMTP_*` | Texte + HTML ; authentification refusée sans TLS |
+
+L'URL d'un webhook Slack/Teams valant secret, l'interface n'en affiche que l'hôte ; le secret HMAC est masqué et conservé tel quel à la modification.
+
+---
+
+## 7. API REST (extrait)
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/api/dashboard?…filtres` | Météo, contributeurs, périmètres, KPIs, tendance 90 j, détections hebdo, éditeurs |
+| GET | `/api/cves?…filtres&sort=&dir=&page=&page_size=` | Liste paginée (tri : priority, cvss, epss, detected, published, sla, id, vendor, status) |
+| GET | `/api/cves/export.csv?…` | Export CSV (UTF-8, `;`, protégé contre l'injection de formules) |
+| GET / PATCH | `/api/cves/:id` | Fiche complète / statut, assignation, ajustements, note |
+| POST | `/api/cves/:id/notes` | Ajout d'une note |
+| PATCH | `/api/cves` | Traitement groupé `{ids[], status, assignee, note}`, tout ou rien |
+| POST | `/api/assets/import` | Import CSV de l'inventaire `{csv, mode: "merge" ou "replace"}` |
+| GET/POST/PUT/DELETE | `/api/rules[/:id]`, `/api/channels[/:id]` | Règles et canaux ; `POST /api/channels/:id/test` |
+| GET / POST | `/api/alerts`, `/api/alerts/evaluate`, `/api/alerts/digest` | Historique, évaluation, envoi du digest |
+| GET / POST | `/api/sources`, `/api/sync` | État des sources, synchronisation à la demande |
+| PUT | `/api/settings` | Mots-clés surveillés, délais SLA |
+
+Filtres : `q`, `tier`, `status`, `ssvc`, `exploited=yes|no`, `exposure`, `vendor`, `product`, `asset`, `perimeter`, `cvss_min`, `cvss_max`, `epss_min`, `published_from/to`, `detected_from/to`, `detected_within` (jours), `overdue=yes`. L'URL de l'interface reprend ces paramètres : une vue filtrée se partage par simple lien.
+
+---
+
+## 8. Jeu de démonstration
+
+Les CVE sont **réelles et publiques** (NetScaler CVE-2025-7775, React2Shell, WSUS, Redis « RediShell », Ivanti Connect Secure, regreSSHion, ESXi, Terrapin…) avec leurs vecteurs CVSS (vérifiés par les tests). Les résumés, les scores EPSS et les dates de détection sont **illustratifs** ; l'inventaire, les statuts, les équipes et les notes sont **fictifs**. Le bandeau « Mode démonstration » le rappelle. Une synchronisation remplace scores, EPSS et statut KEV par les valeurs officielles.
+
+Pour partir de votre propre inventaire : onglet *Sources & inventaire* → *Modèle CSV*, compléter le fichier (avec les CPE si possible), puis *Importer un CSV*. En mode sans serveur, *Vider les CVE et l'inventaire* supprime d'abord la démonstration.
+
+---
+
+## 9. Sécurité
+
+- Écoute sur `127.0.0.1` par défaut ; **aucune authentification** dans ce prototype : ne pas exposer sur un réseau sans reverse proxy authentifiant (voir § 10).
+- En-têtes : CSP stricte (`script-src 'self'`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`.
+- Requêtes modifiantes : contrôle d'origine (anti-CSRF), `Content-Type: application/json` exigé, corps limité à 2 Mo.
+- Fichier HTML : CSP n'autorisant que le script fourni (empreinte SHA-256). Les données et secrets de canaux y sont stockés **en clair** dans le navigateur : à réserver à un poste de confiance.
+- Données échappées à l'affichage ; liens externes en `rel="noopener noreferrer"` et limités à http/https.
+- Secrets : SMTP uniquement par variables d'environnement ; URL de webhook et secret HMAC jamais renvoyés à l'interface.
+- Export CSV neutralisé contre l'injection de formules (`=`, `+`, `-`, `@`).
+
+---
+
+## 10. Limites connues et pistes d'évolution
+
+**Limites** : historique météo reconstitué avec les scores actuels (pas d'instantanés) ; pas de prise en compte des configurations CPE « ET » (plateforme) ni des mises à jour CPE (`h1`, `sp2`) — le rapprochement est volontairement prudent (faux positifs plutôt que faux négatifs) ; mono-utilisateur, mono-organisation.
+
+**Évolutions proposées**, par ordre de valeur :
+
+1. **Authentification et rôles** : SSO OIDC/SAML (Entra ID, Keycloak), rôles lecteur / analyste / administrateur, journal d'audit des actions.
+2. **Ticketing** : création automatique de tickets Jira / ServiceNow / GLPI depuis une règle, synchronisation bidirectionnelle du statut et de l'assigné, lien dans la fiche.
+3. **SIEM / SOAR** : export continu (syslog CEF, Splunk HEC, Sentinel), corrélation avec les détections (IoC KEV), enrichissement par la CTI interne.
+4. **Inventaire vivant** : connecteurs CMDB (l'import CSV existe), scanners (Tenable, Qualys, Rapid7, Wazuh, Defender TVM) et SBOM CycloneDX/SPDX via OSV pour les dépendances applicatives.
+5. **Sources** : avis CERT-FR (flux RSS/JSON), avis éditeurs (Microsoft MSRC CVRF, Cisco openVuln, Fortinet PSIRT, Palo Alto), CVE List V5 pour les CVE en attente d'analyse NVD, EUVD (ENISA), exploits publics (ExploitDB, Metasploit, Nuclei templates).
+6. **Pilotage** : table d'instantanés quotidiens (météo exacte dans le temps), envoi planifié du rapport de direction, SLA par périmètre, exceptions/risques acceptés avec date d'expiration.
+7. **Exports** : XLSX, JSON, flux iCal des échéances SLA, API tokens pour la BI.
+8. **Scoring** : évaluations SSVC publiées par la CISA (Vulnrichment) à la place des estimations, CVSS environnemental par actif, pondérations ajustables dans l'interface, historique EPSS.
+9. **Industrialisation** : PostgreSQL, file de messages pour l'ingestion, conteneur Docker, multi-entités (filiales), haute disponibilité.

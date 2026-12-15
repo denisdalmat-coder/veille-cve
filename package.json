@@ -1,0 +1,19 @@
+{
+  "name": "veille-cve-meteo",
+  "version": "1.1.0",
+  "description": "Système de veille et d'alerte CVE avec météo des menaces et tableau de bord filtrable (zéro dépendance, Node.js >= 22.15)",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "build": "node scripts/build-standalone.js",
+    "seed": "node scripts/reset-demo.js",
+    "sync": "node scripts/sync.js",
+    "test": "node --test test/"
+  },
+  "license": "MIT"
+}
