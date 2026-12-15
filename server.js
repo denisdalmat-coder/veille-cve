@@ -91,7 +91,7 @@ const routes = [];
 const route = (method, pattern, handler) => routes.push({ method, re: new RegExp(`^${pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`), handler });
 
 route('GET', '/api/health', () => ({ status: 'ok', time: new Date().toISOString() }));
-route('GET', '/api/meta', () => meta(db));
+route('GET', '/api/meta', () => ({ ...meta(db), auto_sync: config.autoSync, sync_running: syncState().running }));
 // La météo et les indicateurs décrivent tout le cycle de vie : le filtre de statut ne s'applique qu'à la liste.
 route('GET', '/api/dashboard', ({ url }) => dashboardFor(loadEnriched(db), loadAssets(db), url.searchParams));
 
@@ -235,7 +235,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(config.port, config.host, () => {
   console.log(`Veille CVE · météo des menaces → http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}`);
-  console.log(`Base : ${config.dbPath}${config.autoSync ? ` · synchronisation auto toutes les ${config.syncIntervalMin} min` : ' · synchronisation auto désactivée (AUTO_SYNC=1 pour l\'activer)'}`);
+  console.log(`Base : ${config.dbPath}${config.autoSync ? ` · synchronisation auto toutes les ${config.syncIntervalMin} min` : ' · synchronisation auto désactivée (AUTO_SYNC=0)'}`);
 });
 
 // Planificateur : digest quotidien + synchronisation périodique optionnelle

@@ -14,6 +14,9 @@ import { assetMatchesCpe, assetMatchesName, matchesKeywords } from '/shared/matc
 import {
   NVD_API, NVD_MAX_WINDOW_DAYS, kevRecord, nvdDate, parseNvdVulnerability, refreshableFields,
 } from '/shared/nvd-parse.js';
+import {
+  PC_PERIMETER, fixedVersion, highestVersion, identifySoftware, normalizeScan, nvdAnyVersion, nvdQueries, pcIndicators, pcMatch,
+} from '/shared/pc.js';
 import { deliver } from './notify.js';
 
 const KEY = 'veille-cve:v1';
@@ -35,9 +38,9 @@ const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 let db = null;
 
-const defaultSettings = () => ({ sla_days: { ...DEFAULT_SLA_DAYS }, watch_keywords: [], last_digest_date: null, demo: false, auto_sync: false, desktop: false });
+const defaultSettings = () => ({ sla_days: { ...DEFAULT_SLA_DAYS }, watch_keywords: [], last_digest_date: null, demo: false, auto_sync: true, desktop: false, defaults: 2 });
 const emptyDb = () => ({
-  version: 1, assets: [], cves: {}, tracking: {}, links: {}, activity: [], channels: [], rules: [], events: [], runs: [], settings: defaultSettings(), seq: {},
+  version: 1, assets: [], cves: {}, tracking: {}, links: {}, activity: [], channels: [], rules: [], events: [], runs: [], settings: defaultSettings(), seq: {}, pc: null,
 });
 
 function save() {
@@ -158,6 +161,21 @@ async function seed() {
   for (const e of db.events) { e.created_at = alertDate(e.cve_id); if (e.delivered_at) e.delivered_at = e.created_at; }
   for (const a of db.activity) if (a.kind === 'alert') a.created_at = alertDate(a.cve_id);
   save();
+}
+
+/** Retire uniquement les éléments fictifs : l'inventaire et les CVE ajoutés par l'utilisateur sont conservés. */
+function clearDemo() {
+  const data = globalThis.VEILLE_DATASET;
+  if (!db.settings.demo || !data) { db.settings.demo = false; return; }
+  const fake = new Set(data.assets.map((a) => a.id));
+  db.assets = db.assets.filter((a) => !fake.has(a.id));
+  for (const links of Object.values(db.links)) for (const id of fake) delete links[id];
+  const gone = new Set(data.cves.map((c) => c.id).filter((id) => db.cves[id]?.source === 'sample' && !Object.keys(db.links[id] ?? {}).length));
+  for (const id of gone) { delete db.cves[id]; delete db.tracking[id]; delete db.links[id]; }
+  db.activity = db.activity.filter((a) => !gone.has(a.cve_id));
+  db.events = db.events.filter((e) => !gone.has(e.cve_id));
+  if (JSON.stringify(db.settings.watch_keywords) === JSON.stringify(data.settings?.watch_keywords ?? [])) db.settings.watch_keywords = [];
+  db.settings.demo = false;
 }
 
 /* ------------------------------------------------------------------ */
@@ -283,13 +301,17 @@ function applyTracking(id, body) {
   if (note) logActivity(id, 'note', author, note, now);
 }
 
+const isPc = (a) => a.id.startsWith('pc:');
+
 function importAssets({ csv, mode = 'merge' }) {
   const { assets, errors } = parseAssetsCsv(csv);
   if (!assets.length) throw new HttpError(400, errors[0] ?? 'Aucun actif valide');
   const ids = new Set(assets.map((a) => a.id));
-  const kept = db.assets.filter((a) => !ids.has(a.id));
+  const others = db.assets.filter((a) => !ids.has(a.id));
+  const pc = others.filter(isPc); // les logiciels de ce PC viennent de l'analyse, pas du fichier
+  const kept = others.filter((a) => !isPc(a));
   const removed = mode === 'replace' ? kept.length : 0;
-  db.assets = mode === 'replace' ? assets : [...kept, ...assets];
+  db.assets = mode === 'replace' ? [...pc, ...assets] : [...others, ...assets];
   if (mode === 'replace') for (const links of Object.values(db.links)) for (const a of kept) delete links[a.id];
   let linked = 0;
   for (const id of Object.keys(db.tracking)) {
@@ -320,6 +342,25 @@ async function fetchJson(url) {
   throw new Error(`${new URL(url).host} : ${last.message}`);
 }
 
+let nvdNext = 0;
+/** Appels NVD espacés de 6,5 s, toutes tâches confondues (limite sans clé : 5 requêtes / 30 s). */
+async function nvd(params) {
+  const at = Math.max(Date.now(), nvdNext);
+  nvdNext = at + 6500;
+  await sleep(at - Date.now());
+  return fetchJson(`${NVD_API}?${new URLSearchParams(params)}`);
+}
+
+/** Met à jour une CVE déjà suivie sans écraser une fiche rédigée localement ou issue de KEV. */
+function mergeNvd(record) {
+  const cur = db.cves[record.id];
+  if (!cur || cur.source === 'nvd') { upsertCve(record); return; }
+  const patch = refreshableFields(record);
+  for (const k of ['vendor', 'product', 'cwe']) if (!cur[k] && record[k]) patch[k] = record[k];
+  if (!cur.affected?.length && record.affected.length) patch.affected = record.affected;
+  upsertCve(patch);
+}
+
 const names = (assets) => assets.map((a) => `${a.name} ${a.version ?? ''}`.trim()).join(', ');
 
 async function syncKev() {
@@ -336,7 +377,8 @@ async function syncKev() {
       continue;
     }
     if (v.dateAdded < since) continue;
-    const matched = db.assets.filter((a) => assetMatchesName(a, v.vendorProject, v.product));
+    // KEV ne donne pas de version : les logiciels de ce PC, eux, sont comparés version par version avec NVD
+    const matched = db.assets.filter((a) => !isPc(a) && assetMatchesName(a, v.vendorProject, v.product));
     const kw = matchesKeywords(`${v.vendorProject} ${v.product} ${v.vulnerabilityName} ${v.shortDescription}`, db.settings.watch_keywords);
     if (!matched.length && !kw) continue;
     upsertCve(rec);
@@ -354,12 +396,11 @@ async function syncKev() {
 
 async function enrichFromNvd(ids) {
   for (const id of ids.slice(0, 20)) {
-    const v = (await fetchJson(`${NVD_API}?cveId=${encodeURIComponent(id)}`)).vulnerabilities?.[0];
+    const v = (await nvd({ cveId: id })).vulnerabilities?.[0];
     if (v) {
       const { title, remediation, ...rest } = parseNvdVulnerability(v).record; // titre et action requise issus de KEV conservés
       upsertCve(rest);
     }
-    await sleep(6500);
   }
 }
 
@@ -372,23 +413,15 @@ async function syncNvd() {
   const assets = db.assets.filter((a) => a.cpe);
   const stats = { window_start: start.toISOString(), window_end: end.toISOString(), scanned: 0, updated: 0, imported: 0, linked: 0, pages: 0 };
   for (let index = 0; ; index += 2000) {
-    const qs = new URLSearchParams({ lastModStartDate: nvdDate(start), lastModEndDate: nvdDate(end), resultsPerPage: '2000', startIndex: String(index) });
-    const data = await fetchJson(`${NVD_API}?${qs}`);
+    const data = await nvd({ lastModStartDate: nvdDate(start), lastModEndDate: nvdDate(end), resultsPerPage: '2000', startIndex: String(index) });
     stats.pages++;
     for (const v of data.vulnerabilities ?? []) {
       stats.scanned++;
       const { record, cpeMatches, rejected } = parseNvdVulnerability(v);
       if (rejected) continue;
-      const matched = assets.filter((a) => assetMatchesCpe(a, cpeMatches));
-      const cur = db.cves[record.id];
-      if (cur && db.tracking[record.id]) {
-        if (cur.source === 'nvd') upsertCve(record);
-        else {
-          const patch = refreshableFields(record);
-          for (const k of ['vendor', 'product', 'cwe']) if (!cur[k] && record[k]) patch[k] = record[k];
-          if (!cur.affected?.length && record.affected.length) patch.affected = record.affected;
-          upsertCve(patch);
-        }
+      const matched = assets.filter((a) => (isPc(a) ? pcMatch(a, cpeMatches, record.published_at) === 'yes' : assetMatchesCpe(a, cpeMatches)));
+      if (db.cves[record.id] && db.tracking[record.id]) {
+        mergeNvd(record);
         const linked = linkAssets(record.id, matched, 'cpe');
         if (linked.length) { logActivity(record.id, 'ingest', 'ingestion', `Rattachée par rapprochement CPE (analyse NVD) : ${names(linked)}.`); stats.linked++; }
         stats.updated++;
@@ -401,7 +434,6 @@ async function syncNvd() {
       stats.imported++;
     }
     if (index + 2000 >= (data.totalResults ?? 0)) break;
-    await sleep(6500); // limite NVD sans clé : 5 requêtes / 30 s
   }
   return { stats };
 }
@@ -450,6 +482,164 @@ async function runSync(sources) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Analyse de ce PC (relevé fourni par pc/agent.ps1)                    */
+/* ------------------------------------------------------------------ */
+
+const PC_MAX_CVES = 30; // CVE suivies par logiciel ; au-delà, le total est affiché et la mise à jour les corrige toutes
+const PC_FRESH = 20 * 3600000;
+let pcRun = null;
+let pcError = null;
+
+/** Agent local : présent seulement quand la page est servie par Lancer-Veille-CVE.cmd. */
+async function agent(path, method = 'GET') {
+  if (location.protocol !== 'http:' || location.hostname !== 'localhost') return null;
+  try {
+    const res = await fetch(`/local/${path}`, { method, headers: { 'x-veille': '1' }, signal: AbortSignal.timeout(15000) });
+    return res.ok ? await res.json() : null;
+  } catch { return null; }
+}
+
+const productKey = (id) => id.split(':').slice(1, 3).join(':').replace(/windows_.*/, 'windows');
+
+function closeIfGone(cveId) {
+  const t = db.tracking[cveId];
+  if (!t || Object.keys(db.links[cveId] ?? {}).length || RESOLVED.has(t.status)) return;
+  const now = nowIso();
+  logActivity(cveId, 'status', 'analyse du PC', `Statut : ${STATUS_LABEL[t.status]} → ${STATUS_LABEL.fixed}. La version vulnérable n'est plus installée sur ce PC.`, now, { from_status: t.status, to_status: 'fixed' });
+  Object.assign(t, { status: 'fixed', status_changed_at: now, resolved_at: now, auto_fixed: true });
+}
+
+function track(asset, item, { record, fixed }) {
+  const { id } = record;
+  if (!record.remediation && fixed) record.remediation = `Mettre à jour ${item.label} vers la version ${fixed} ou une version plus récente.`;
+  record.description = record.description.slice(0, 1500);
+  record.refs = record.refs.slice(0, 8);
+  mergeNvd(record);
+  ensureTracking(id, { assets: [asset], matchedBy: 'pc', note: `Détectée par l'analyse de ce PC : ${item.label} ${item.shown}.` });
+  const t = db.tracking[id];
+  if (t.auto_fixed && t.status === 'fixed') {
+    logActivity(id, 'status', 'analyse du PC', `Statut : ${STATUS_LABEL.fixed} → ${STATUS_LABEL.new}. Une version vulnérable est de nouveau installée.`, nowIso(), { from_status: 'fixed', to_status: 'new' });
+    Object.assign(t, { status: 'new', status_changed_at: nowIso(), resolved_at: null, auto_fixed: false });
+  }
+}
+
+async function checkProduct(item) {
+  const matches = new Map();
+  const vague = new Set();
+  let seen = 0;
+  for (const query of nvdQueries(item)) {
+    for (let index = 0; ; index += 2000) {
+      const data = await nvd({ ...query, resultsPerPage: '2000', startIndex: String(index) });
+      const total = data.totalResults ?? 0;
+      seen += total;
+      for (const v of data.vulnerabilities ?? []) {
+        const { record, cpeMatches, rejected } = parseNvdVulnerability(v);
+        const m = rejected ? 'no' : pcMatch(item, cpeMatches, record.published_at);
+        if (m === 'vague') vague.add(record.id);
+        if (m === 'yes') matches.set(record.id, { record, fixed: fixedVersion(item, cpeMatches) });
+      }
+      if (index + 2000 >= total) break;
+    }
+  }
+  const found = [...matches.values()];
+  // Aucun résultat : produit sans faille connue, ou produit absent de NVD ? On ne confond pas les deux.
+  const key = productKey(item.id);
+  if (seen) db.pc.known[key] = true;
+  else if (!db.pc.known[key]) db.pc.known[key] = (await nvd(nvdAnyVersion(item))).totalResults > 0;
+
+  const asset = db.assets.find((a) => a.id === item.id);
+  const ctx = contextFromAssets([asset]);
+  found.sort((a, b) => computePriority(b.record, ctx).score - computePriority(a.record, ctx).score);
+  for (const f of found.slice(0, PC_MAX_CVES)) track(asset, item, f);
+  const ids = new Set(found.map((f) => f.record.id));
+  for (const [cveId, links] of Object.entries(db.links)) {
+    if (links[item.id] && !ids.has(cveId)) { delete links[item.id]; closeIfGone(cveId); }
+  }
+  db.pc.checks[item.id] = { at: nowIso(), total: found.length, ids: [...ids], vague: vague.size, known: db.pc.known[key], fix: highestVersion(found.map((f) => f.fixed)), error: null };
+}
+
+async function analyzePc(force) {
+  const { tracked } = identifySoftware(db.pc.scan);
+  const ids = new Set(tracked.map((t) => t.id));
+  db.assets = [...db.assets.filter((a) => !isPc(a)), ...tracked.map((t) => ({
+    id: t.id, name: `${t.label} ${t.shown}`, vendor: t.vendor, product: t.product.replace(/_/g, ' ').replace(/\\/g, ''), version: t.version, cpe: t.cpe,
+    perimeter: PC_PERIMETER, exposure: 'internal', criticality: 2, owner: null,
+  }))];
+  for (const id of Object.keys(db.pc.checks)) if (!ids.has(id)) delete db.pc.checks[id];
+  const todo = tracked.filter((t) => {
+    const c = db.pc.checks[t.id];
+    return force || !c || c.error || Date.now() - Date.parse(c.at) > PC_FRESH;
+  });
+  Object.assign(pcRun, { phase: 'nvd', done: 0, total: todo.length });
+  for (const item of todo) {
+    pcRun.current = item.label;
+    try { await checkProduct(item); } catch (err) {
+      db.pc.checks[item.id] = { ...db.pc.checks[item.id], at: nowIso(), error: String(err.message ?? err).slice(0, 200) };
+    }
+    pcRun.done++;
+    save();
+  }
+  // Versions remplacées ou désinstallées : on clôt, sauf si la nouvelle version n'a pas pu être vérifiée
+  const failed = new Set(tracked.filter((t) => db.pc.checks[t.id]?.error).map((t) => productKey(t.id)));
+  for (const [cveId, links] of Object.entries(db.links)) {
+    for (const id of Object.keys(links)) {
+      if (id.startsWith('pc:') && !ids.has(id) && !failed.has(productKey(id))) { delete links[id]; closeIfGone(cveId); }
+    }
+  }
+  pcRun.phase = 'epss';
+  if (Object.keys(db.tracking).length) await runSource('epss', syncEpss);
+  await evaluateRules();
+  save();
+}
+
+async function runPc({ scan = null, force = false } = {}) {
+  pcRun = { phase: 'scan', started_at: nowIso() };
+  pcError = null;
+  try {
+    if (!scan) {
+      if (!await agent('scan', 'POST')) throw new Error("L'agent local ne répond plus. Relancez Lancer-Veille-CVE.cmd.");
+      let st;
+      do { await sleep(2000); st = await agent('status'); } while (st?.scanning);
+      if (!st || st.error) throw new Error(st?.error ?? "L'agent local ne répond plus. Relancez Lancer-Veille-CVE.cmd.");
+      scan = normalizeScan(await agent('scan'));
+      if (!scan) throw new Error("Le relevé de ce PC est illisible.");
+    }
+    while (running) await sleep(1000);
+    if (db.settings.demo) clearDemo();
+    db.pc = { checks: {}, known: {}, ...db.pc, scan };
+    await analyzePc(force);
+  } catch (err) {
+    pcError = String(err.message ?? err);
+  } finally { pcRun = null; }
+}
+
+async function pcState() {
+  const a = await agent('status');
+  const out = { agent: a, run: pcRun, error: pcError, auto: Boolean(db.pc?.auto), demo: db.settings.demo, scan: null };
+  if (!db.pc?.scan) return out;
+  const { scan } = db.pc;
+  const { tracked, untracked, unknown } = identifySoftware(scan);
+  const items = enriched();
+  const known = new Set(); // une faille commune à deux logiciels ne compte qu'une fois
+  const software = tracked.map((t) => {
+    const open = items.filter((i) => i.open && i.assets.some((x) => x.id === t.id)).sort((x, y) => y.priority - x.priority);
+    const { ids = [], ...check } = db.pc.checks[t.id] ?? {};
+    if (open.length) for (const id of ids) known.add(id);
+    return {
+      id: t.id, label: t.label, version: t.shown, os: Boolean(t.os), ...check,
+      open: open.length, exploited: open.filter((i) => i.exploited).length, worst: open[0] ? { id: open[0].id, tier: open[0].tier, priority: open[0].priority } : null,
+      tiers: Object.fromEntries(Object.keys(TIER_RANK).map((k) => [k, open.filter((i) => i.tier === k).length])),
+    };
+  }).sort((x, y) => (y.worst?.priority ?? -1) - (x.worst?.priority ?? -1) || x.label.localeCompare(y.label));
+  const win = tracked.find((t) => t.os);
+  return {
+    ...out, software, cves: known.size, exploited: items.filter((i) => i.open && i.exploited && i.assets.some(isPc)).length, untracked, unknown, indicators: pcIndicators(scan),
+    scan: { scanned_at: scan.scanned_at, host: scan.host, os: win ? `${win.label}, version ${scan.os.build}.${scan.os.ubr}` : `Windows, version ${scan.os.build}.${scan.os.ubr}` },
+    weather: dashboardFor(items, db.assets, new URLSearchParams()).perimeters.find((p) => p.perimeter === PC_PERIMETER) ?? null,
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Sauvegarde                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -462,7 +652,8 @@ function restore(data) {
     && Object.entries(data.tracking).every(([id, t]) => isObj(data.cves[id]) && data.cves[id].id === id && STATUS_KEYS.has(t.status) && !Number.isNaN(Date.parse(t.detected_at)));
   if (!ok) throw new HttpError(400, "Ce fichier n'est pas une sauvegarde Veille CVE valide");
   const previous = db;
-  db = { ...data, settings: { ...defaultSettings(), ...data.settings } };
+  const scan = data.pc?.scan ? normalizeScan(data.pc.scan) : null;
+  db = { ...data, pc: scan ? { auto: Boolean(data.pc.auto), checks: data.pc.checks ?? {}, known: data.pc.known ?? {}, scan } : null, settings: { ...defaultSettings(), ...data.settings } };
   try { enriched(); save(); } catch (err) { db = previous; throw err; }
   return { restored: Object.keys(db.tracking).length };
 }
@@ -483,7 +674,7 @@ route('GET', '/api/meta', () => {
   const last = {};
   for (const r of db.runs) if (r.status === 'success') last[r.source] = r.finished_at;
   return buildMeta(enriched(), sortedAssets(), {
-    mode: 'local', sla_days: db.settings.sla_days, demo: db.settings.demo, sources: Object.entries(last).map(([source, last_success]) => ({ source, last_success })),
+    mode: 'local', auto_sync: db.settings.auto_sync, sync_running: Boolean(running), sla_days: db.settings.sla_days, demo: db.settings.demo, sources: Object.entries(last).map(([source, last_success]) => ({ source, last_success })),
   });
 });
 route('GET', '/api/dashboard', ({ sp }) => dashboardFor(enriched(), db.assets, sp));
@@ -506,6 +697,31 @@ route('PATCH', '/api/cves/:id', async ({ params, body }) => {
   await evaluateRules();
   save();
   return cveDetail(params.id);
+});
+route('GET', '/api/pc', () => pcState());
+const pcIdle = () => { if (pcRun) throw new HttpError(409, 'Une analyse est déjà en cours'); };
+route('POST', '/api/pc/scan', async ({ body }) => {
+  pcIdle();
+  if (!await agent('status')) throw new HttpError(503, "Ouvrez l'application avec Lancer-Veille-CVE.cmd pour analyser ce PC.");
+  pcIdle();
+  db.pc = { checks: {}, known: {}, scan: null, ...db.pc, auto: true }; // l'accord donné vaut pour les analyses quotidiennes
+  save();
+  runPc({ force: Boolean(body.force) });
+  return { started: true };
+});
+route('POST', '/api/pc/import', ({ body }) => {
+  pcIdle();
+  const scan = normalizeScan(body);
+  if (!scan) throw new HttpError(400, "Ce fichier n'est pas une analyse de PC produite par Veille CVE");
+  runPc({ scan });
+  return { started: true };
+});
+route('PUT', '/api/pc', async ({ body }) => {
+  if (typeof body.auto === 'boolean' && db.pc) { db.pc.auto = body.auto; save(); }
+  if (typeof body.autostart === 'boolean' && !await agent(`autostart/${body.autostart ? 'on' : 'off'}`, 'POST')) {
+    throw new HttpError(503, "Windows a refusé de modifier le démarrage automatique.");
+  }
+  return pcState();
 });
 route('POST', '/api/assets/import', ({ body }) => importAssets(body));
 
@@ -569,7 +785,7 @@ route('GET', '/api/sources', () => ({
   sla_days: db.settings.sla_days,
 }));
 route('POST', '/api/sync', ({ body }) => {
-  if (running) throw new HttpError(409, 'Une synchronisation est déjà en cours');
+  if (running || pcRun) throw new HttpError(409, 'Une mise à jour est déjà en cours');
   const sources = (body.sources ?? Object.keys(SOURCES)).filter((s) => s in SOURCES);
   runSync(sources).catch((e) => console.error('[sync]', e));
   return { started: true, sources };
@@ -585,7 +801,7 @@ route('PUT', '/api/settings', ({ body }) => {
   return db.settings;
 });
 route('GET', '/api/backup', () => db);
-const idle = () => { if (running) throw new HttpError(409, 'Attendez la fin de la synchronisation en cours'); };
+const idle = () => { if (running || pcRun) throw new HttpError(409, 'Attendez la fin de la mise à jour en cours'); };
 route('POST', '/api/restore', ({ body }) => { idle(); return restore(body); });
 route('POST', '/api/reset', async ({ body }) => {
   idle();
@@ -613,15 +829,27 @@ async function start() {
       db = null;
     }
   }
-  if (!db) await seed();
+  if (!db) {
+    await seed();
+    if (await agent('status')) { clearDemo(); save(); } // lancé pour ce PC : pas de données fictives
+  }
+  if (db.settings.defaults !== 2) Object.assign(db.settings, { auto_sync: true, defaults: 2 }); // mise à jour automatique activée par défaut
   for (const r of db.runs) if (r.status === 'running') Object.assign(r, { status: 'error', error: 'Page fermée pendant la synchronisation', finished_at: nowIso() });
-  const tick = () => {
-    if (!db.settings.auto_sync || running) return;
-    const last = Math.max(0, ...db.runs.map((r) => Date.parse(r.started_at)));
-    if (Date.now() - last > 2 * 3600000) runSync(Object.keys(SOURCES)).catch((e) => console.error('[sync]', e));
+  // Plusieurs fenêtres ouvertes : une seule travaille en arrière-plan, les autres relisent ses résultats
+  let leader = !globalThis.navigator?.locks;
+  globalThis.navigator?.locks?.request('veille-cve', () => { leader = true; return new Promise(() => {}); }).catch(() => { leader = true; });
+  globalThis.addEventListener?.('storage', (e) => {
+    if (e.key === KEY && e.newValue && !running && !pcRun) { try { db = JSON.parse(e.newValue); } catch { /* écriture incomplète : ignorée */ } }
+  });
+  const tick = async () => {
+    if (!leader || running || pcRun) return;
+    const last = Math.max(0, ...db.runs.filter((r) => r.source !== 'epss').map((r) => Date.parse(r.started_at)));
+    if (db.settings.auto_sync && Date.now() - last > 2 * 3600000) { await runSync(Object.keys(SOURCES)); return; }
+    if (db.pc?.auto && Date.now() - Date.parse(db.pc.scan?.scanned_at ?? 0) > 24 * 3600000 && await agent('status') && !running && !pcRun) await runPc();
   };
-  setTimeout(tick, 5000);
-  setInterval(tick, 60000);
+  const safeTick = () => tick().catch((e) => console.error('[auto]', e));
+  setTimeout(safeTick, 3000);
+  setInterval(safeTick, 60000);
 }
 
 const ready = start();

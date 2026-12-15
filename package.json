@@ -1,6 +1,6 @@
 {
   "name": "veille-cve-meteo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Système de veille et d'alerte CVE avec météo des menaces et tableau de bord filtrable (zéro dépendance, Node.js >= 22.15)",
   "type": "module",
   "private": true,

@@ -3,62 +3,156 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Veille CVE · Météo des menaces</title>
+  <title>Veille CVE, météo des menaces</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M18 46h28a9 9 0 0 0 1-17.9A13 13 0 0 0 22 25a10.5 10.5 0 0 0-4 21z' fill='%23257de0'/%3E%3Cpath d='M33 40l-6 12h6l-3 10 10-14h-6l3-8z' fill='%23ea580c'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/css/app.css">
   <script type="module" src="/js/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
-  <header class="topbar">
-    <div class="brand">
+  <header class="side">
+    <a class="brand" href="#v=dashboard">
       <svg class="brand-icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 46h28a9 9 0 0 0 1-17.9A13 13 0 0 0 22 25a10.5 10.5 0 0 0-4 21z"/><path class="bolt" d="M33 40l-6 12h6l-3 10 10-14h-6l3-8z"/></svg>
-      <div>
-        <div class="brand-title">Veille CVE</div>
-        <div class="brand-sub">Météo des menaces</div>
-      </div>
-    </div>
-    <nav class="tabs" aria-label="Sections">
-      <a href="#v=dashboard" data-view="dashboard">Tableau de bord</a>
-      <a href="#v=alerts" data-view="alerts">Alertes <span class="count" id="nav-pending" hidden></span></a>
-      <a href="#v=sources" data-view="sources">Sources &amp; inventaire</a>
-      <a href="#v=method" data-view="method">Méthodologie</a>
+      <span>Veille CVE</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#v=dashboard" data-view="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Accueil</span></a>
+      <a href="#v=pc" data-view="pc" id="nav-pc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg><span>Mon PC</span></a>
+      <a href="#v=list" data-view="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Vulnérabilités</span></a>
+      <a href="#v=alerts" data-view="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span>Alertes</span><span class="count" id="nav-pending" hidden></span></a>
+      <a href="#v=sources" data-view="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Réglages</span></a>
+      <a href="#v=method" data-view="method" class="nav-minor"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg><span>Méthode</span></a>
     </nav>
-    <div class="topbar-right">
-      <span class="freshness" id="freshness"></span>
-      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Basculer le thème clair / sombre" title="Thème clair / sombre">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+    <div class="side-foot">
+      <p class="freshness" id="freshness" role="status"></p>
+      <button class="theme-btn" id="theme-toggle" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span>Clair ou sombre</span>
       </button>
     </div>
   </header>
 
-  <div class="demo-banner" id="demo-banner" hidden>
-    <strong>Mode démonstration.</strong>
-    CVE publiques réelles ; inventaire, statuts et dates de détection simulés ; scores EPSS illustratifs.
-    <a href="#v=sources">Synchroniser avec NVD / CISA KEV / FIRST EPSS</a> pour obtenir les valeurs officielles.
-  </div>
-
   <main id="main">
-    <!-- ============================== TABLEAU DE BORD ============================== -->
-    <section class="view" id="view-dashboard" aria-label="Tableau de bord">
+    <div class="demo-banner" id="demo-banner" hidden>
+      <p><strong>Vous regardez une démonstration.</strong> Les failles sont réelles ; les équipements, les statuts et les dates sont fictifs. <span data-pc-only>Analysez votre PC pour les remplacer par vos données.</span></p>
+      <a class="btn small" href="#v=pc" data-pc-only>Analyser mon PC</a>
+    </div>
+
+    <!-- ============================== ACCUEIL ============================== -->
+    <section class="view" id="view-dashboard" aria-label="Accueil">
+      <div class="page-head">
+        <div>
+          <h1>Situation du jour</h1>
+          <p class="muted" id="scope-note"></p>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" id="scope-clear" hidden>Voir tous les périmètres</button>
+          <button class="btn" type="button" id="btn-report">Rapport de direction</button>
+        </div>
+      </div>
+
+      <div class="overview">
+        <article class="sky" id="weather" aria-live="polite"></article>
+        <section class="card first-card">
+          <header class="card-head"><h2>À traiter en premier</h2><p class="muted">Les failles qui pèsent le plus sur l'indice</p></header>
+          <div id="contributors"></div>
+        </section>
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+
+      <section class="pc-strip" id="pc-strip" hidden></section>
+
+      <section class="card">
+        <header class="card-head">
+          <h2>Par périmètre</h2>
+          <p class="muted">Cliquez sur un périmètre pour n'afficher que sa situation</p>
+        </header>
+        <div class="perimeters" id="perimeters"></div>
+      </section>
+
+      <div class="charts">
+        <section class="card wide">
+          <header class="card-head">
+            <h2>Indice sur 90 jours</h2>
+            <p class="muted">Reconstitué à partir des dates de détection et de résolution</p>
+          </header>
+          <div class="chart" id="chart-trend"></div>
+        </section>
+        <section class="card">
+          <header class="card-head">
+            <h2>Nouvelles failles par semaine</h2>
+            <div class="legend" id="legend-weekly"></div>
+          </header>
+          <div class="chart" id="chart-weekly"></div>
+        </section>
+        <section class="card">
+          <header class="card-head">
+            <h2>Éditeurs les plus touchés</h2>
+            <p class="muted">Nombre de failles ouvertes</p>
+          </header>
+          <div class="chart" id="chart-vendors"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============================== MON PC ============================== -->
+    <section class="view" id="view-pc" aria-label="Mon PC" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Mon PC</h1>
+          <p class="muted" id="pc-sub"></p>
+        </div>
+        <div class="actions" id="pc-actions"></div>
+      </div>
+      <div id="pc-body" class="pc-body"></div>
+      <input type="file" id="pc-file" accept=".json,application/json" hidden>
+    </section>
+
+    <!-- ============================== VULNÉRABILITÉS ============================== -->
+    <section class="view" id="view-list" aria-label="Vulnérabilités" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Vulnérabilités</h1>
+          <p class="muted" id="table-summary"></p>
+        </div>
+        <div class="table-tools">
+          <label>Trier par
+            <select id="sort-select">
+              <option value="priority:desc">Priorité</option>
+              <option value="sla:asc">Échéance la plus proche</option>
+              <option value="detected:desc">Détection la plus récente</option>
+              <option value="published:desc">Publication la plus récente</option>
+              <option value="cvss:desc">Gravité (CVSS)</option>
+              <option value="epss:desc">Risque d'exploitation (EPSS)</option>
+              <option value="ssvc:desc">Décision SSVC</option>
+              <option value="" hidden>Tri par colonne</option>
+            </select>
+          </label>
+          <a class="btn" id="export-csv" href="/api/cves/export.csv" download>Exporter en CSV</a>
+        </div>
+      </div>
       <form class="filters" id="filters" autocomplete="off">
         <div class="filters-row">
           <label class="search">
             <span class="sr-only">Recherche</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-            <input type="search" name="q" placeholder="CVE, produit, mot-clé, actif…">
+            <input type="search" name="q" placeholder="Rechercher une faille, un produit, un actif">
           </label>
-          <fieldset class="chips" id="f-tier"><legend>Niveau</legend></fieldset>
+          <fieldset class="chips" id="f-tier"><legend class="sr-only">Niveau</legend></fieldset>
           <details class="dropdown" id="f-status">
             <summary>Statut : <span>tous</span></summary>
             <div class="dropdown-panel"></div>
           </details>
           <fieldset class="segmented" id="f-exploited">
-            <legend>Exploitée</legend>
+            <legend class="sr-only">Exploitation</legend>
             <label><input type="radio" name="exploited" value="" checked><span>Toutes</span></label>
-            <label><input type="radio" name="exploited" value="yes"><span>Oui</span></label>
-            <label><input type="radio" name="exploited" value="no"><span>Non</span></label>
+            <label><input type="radio" name="exploited" value="yes"><span>Exploitées</span></label>
+            <label><input type="radio" name="exploited" value="no"><span>Non exploitées</span></label>
           </fieldset>
+          <button type="button" class="btn ghost" id="toggle-advanced" aria-expanded="false" aria-controls="filters-advanced">Plus de filtres</button>
+          <button type="button" class="btn ghost" id="reset-filters" hidden>Réinitialiser <span class="count" id="filter-count"></span></button>
+        </div>
+        <div class="filters-row advanced" id="filters-advanced" hidden>
           <fieldset class="segmented" id="f-within">
             <legend>Détectée</legend>
             <label><input type="radio" name="detected_within" value="7"><span>7 j</span></label>
@@ -66,10 +160,6 @@
             <label><input type="radio" name="detected_within" value="90"><span>90 j</span></label>
             <label><input type="radio" name="detected_within" value="" checked><span>Tout</span></label>
           </fieldset>
-          <button type="button" class="btn ghost" id="toggle-advanced" aria-expanded="false" aria-controls="filters-advanced">Plus de filtres</button>
-          <button type="button" class="btn ghost" id="reset-filters" hidden>Réinitialiser <span class="count" id="filter-count"></span></button>
-        </div>
-        <div class="filters-row advanced" id="filters-advanced" hidden>
           <label>Éditeur<select name="vendor"><option value="">Tous</option></select></label>
           <label>Produit<select name="product"><option value="">Tous</option></select></label>
           <label>Périmètre<select name="perimeter"><option value="">Tous</option></select></label>
@@ -100,69 +190,7 @@
         </div>
       </form>
 
-      <div class="scope-note" id="scope-note" hidden></div>
-
-      <div class="overview">
-        <article class="card weather" id="weather" aria-live="polite"></article>
-        <div class="kpis" id="kpis"></div>
-      </div>
-
-      <section class="card perimeters-card">
-        <header class="card-head">
-          <h2>Météo par périmètre</h2>
-          <p class="muted">Priorité recalculée avec l'exposition et la criticité des seuls actifs du périmètre</p>
-        </header>
-        <div class="perimeters" id="perimeters"></div>
-      </section>
-
-      <div class="charts">
-        <section class="card chart-card wide">
-          <header class="card-head">
-            <h2>Indice météo sur 90 jours</h2>
-            <p class="muted">Reconstitué à partir des dates de détection et de résolution</p>
-          </header>
-          <div class="chart" id="chart-trend"></div>
-        </section>
-        <section class="card chart-card">
-          <header class="card-head">
-            <h2>Nouvelles détections par semaine</h2>
-            <p class="muted">12 dernières semaines, par niveau de priorité</p>
-          </header>
-          <div class="legend" id="legend-weekly"></div>
-          <div class="chart" id="chart-weekly"></div>
-        </section>
-        <section class="card chart-card">
-          <header class="card-head">
-            <h2>Éditeurs les plus exposés</h2>
-            <p class="muted">CVE ouvertes (Nouveau + En cours)</p>
-          </header>
-          <div class="chart" id="chart-vendors"></div>
-        </section>
-      </div>
-
       <section class="card table-card">
-        <header class="card-head row">
-          <div>
-            <h2>Vulnérabilités</h2>
-            <p class="muted" id="table-summary"></p>
-          </div>
-          <div class="table-tools">
-            <label>Trier par
-              <select id="sort-select">
-                <option value="priority:desc">Priorité (plus critique d'abord)</option>
-                <option value="ssvc:desc">Décision SSVC (Act d'abord)</option>
-                <option value="cvss:desc">CVSS décroissant</option>
-                <option value="epss:desc">EPSS décroissant</option>
-                <option value="detected:desc">Détection la plus récente</option>
-                <option value="published:desc">Publication la plus récente</option>
-                <option value="sla:asc">Échéance SLA la plus proche</option>
-                <option value="" hidden>Tri par colonne</option>
-              </select>
-            </label>
-            <button class="btn" type="button" id="btn-report">Rapport de direction</button>
-            <a class="btn" id="export-csv" href="/api/cves/export.csv" download>Exporter CSV</a>
-          </div>
-        </header>
         <form class="bulk-bar" id="bulk-bar" hidden>
           <strong id="bulk-count"></strong>
           <label>Statut<select name="status"></select></label>
@@ -177,15 +205,12 @@
               <tr>
                 <th scope="col" class="sel"><input type="checkbox" id="select-all" aria-label="Sélectionner toute la page"></th>
                 <th scope="col" data-sort="priority" aria-sort="descending">Priorité</th>
-                <th scope="col" data-sort="id">CVE</th>
                 <th scope="col" data-sort="vendor">Vulnérabilité</th>
-                <th scope="col" data-sort="cvss" class="num">CVSS</th>
-                <th scope="col" data-sort="epss" class="num">EPSS</th>
-                <th scope="col">Exploitée</th>
-                <th scope="col">Exposition</th>
+                <th scope="col" data-sort="cvss" class="num" title="Gravité intrinsèque, de 0 à 10">CVSS</th>
+                <th scope="col" data-sort="epss" class="num" title="Probabilité d'exploitation dans les 30 jours">EPSS</th>
                 <th scope="col" data-sort="status">Statut</th>
                 <th scope="col" data-sort="detected">Détectée</th>
-                <th scope="col" data-sort="sla">SLA</th>
+                <th scope="col" data-sort="sla">Échéance</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -199,11 +224,11 @@
     <section class="view" id="view-alerts" aria-label="Alertes" hidden>
       <div class="page-head">
         <div>
-          <h1>Système d'alerte</h1>
-          <p class="muted">Règles combinables (OU / ET), diffusion temps réel ou digest quotidien, déduplication par CVE et escalade si le niveau s'aggrave.</p>
+          <h1>Alertes</h1>
+          <p class="muted">Les règles sont vérifiées à chaque mise à jour des sources. Une même faille n'alerte qu'une fois, sauf si son niveau s'aggrave.</p>
         </div>
         <div class="actions">
-          <button class="btn" type="button" id="btn-evaluate">Évaluer les règles</button>
+          <button class="btn" type="button" id="btn-evaluate">Vérifier maintenant</button>
           <button class="btn primary" type="button" id="btn-digest">Envoyer le digest</button>
         </div>
       </div>
@@ -238,8 +263,8 @@
     <section class="view" id="view-sources" aria-label="Sources et inventaire" hidden>
       <div class="page-head">
         <div>
-          <h1>Sources de données &amp; inventaire</h1>
-          <p class="muted">Pipeline : CISA KEV → NVD (incrémental) → FIRST EPSS → recalcul des priorités → évaluation des règles.</p>
+          <h1>Réglages</h1>
+          <p class="muted">Sources de données, délais de correction, inventaire et sauvegarde.</p>
         </div>
         <div class="actions">
           <fieldset class="checks" id="sync-sources">
@@ -248,7 +273,7 @@
             <label><input type="checkbox" value="nvd" checked> NVD</label>
             <label><input type="checkbox" value="epss" checked> EPSS</label>
           </fieldset>
-          <button class="btn primary" type="button" id="btn-sync">Synchroniser maintenant</button>
+          <button class="btn primary" type="button" id="btn-sync">Mettre à jour maintenant</button>
         </div>
       </div>
       <div class="sources" id="sources"></div>
@@ -263,7 +288,7 @@
             <fieldset class="full sla">
               <legend>Délais de remédiation (SLA, en jours depuis la détection)</legend>
             </fieldset>
-            <label class="checkline full" data-local hidden><input type="checkbox" name="auto_sync"> Synchroniser automatiquement toutes les 2 h (tant que la page est ouverte)</label>
+            <label class="checkline full" data-local hidden><input type="checkbox" name="auto_sync"> Mettre à jour automatiquement toutes les 2 h, tant que l'application est ouverte</label>
             <label class="checkline full" data-local hidden><input type="checkbox" name="desktop"> Afficher les alertes temps réel en notification du bureau</label>
             <div class="full"><button class="btn primary" type="submit" id="btn-save-settings">Enregistrer</button></div>
           </form>
@@ -285,7 +310,7 @@
       </div>
       <section class="card">
         <header class="card-head row">
-          <div><h2>Inventaire des actifs</h2><p class="muted">Cliquer sur un actif filtre le tableau de bord. L'import CSV ajoute ou met à jour les actifs ; la colonne CPE permet le rapprochement par version.</p></div>
+          <div><h2>Inventaire des actifs</h2><p class="muted">Cliquez sur un actif pour voir ses vulnérabilités. L'import CSV ajoute ou met à jour les actifs ; la colonne CPE permet le rapprochement par version.</p></div>
           <div class="actions">
             <button class="btn" type="button" id="btn-asset-template">Modèle CSV</button>
             <button class="btn" type="button" id="btn-asset-import">Importer un CSV…</button>
@@ -296,14 +321,14 @@
         <div class="table-wrap"><table class="data-table" id="assets-table"></table></div>
       </section>
       <section class="card">
-        <header class="card-head"><h2>Journal d'ingestion</h2></header>
+        <header class="card-head"><h2>Journal des mises à jour</h2></header>
         <div class="table-wrap"><table class="data-table" id="runs-table"></table></div>
       </section>
     </section>
 
     <!-- ============================== MÉTHODOLOGIE ============================== -->
     <section class="view prose" id="view-method" aria-label="Méthodologie" hidden>
-      <h1>Méthodologie de priorisation</h1>
+      <h1>Comment les priorités sont calculées</h1>
       <p>Chaque CVE reçoit un <strong>score de priorité contextuel</strong> (0 à 100) qui combine la gravité intrinsèque, la menace réelle et le contexte de l'organisation. L'ensemble des CVE non traitées est ensuite agrégé en un <strong>indice météo</strong>.</p>
 
       <h2>1. Score de priorité</h2>
@@ -334,7 +359,11 @@
       <p>Chaque CVE reçoit aussi une décision <strong>SSVC</strong> selon l'arbre « CISA Coordinator » 2.0.3 : <strong>Act</strong> (agir immédiatement), <strong>Attend</strong> (prendre en charge plus vite que le cycle normal), <strong>Track*</strong> (suivre de près) ou <strong>Track</strong> (cycle normal). Elle complète le score et n'entre pas dans l'indice météo.</p>
       <p>L'arbre est officiel, mais ses entrées sont <strong>estimées automatiquement</strong> : exploitation (KEV ou preuve de concept), automatisable (attaque réseau, peu complexe, sans privilège ni interaction d'après le CVSS), impact technique total (confidentialité et intégrité élevées), impact sur la mission (criticité de l'actif : vital = fort, important ou inconnu = moyen, sinon faible).</p>
 
-      <h2>4. Sources et fréquences</h2>
+      <h2>4. Analyse du PC</h2>
+      <p>L'analyse lit, sans rien modifier, la liste des logiciels installés et les réglages de protection de Windows. Chaque logiciel reconnu est comparé, avec sa version, aux failles publiées par NVD. Les logiciels non reconnus sont listés à part : leur absence de faille n'est <strong>pas</strong> démontrée. Les failles de plus de deux ans sans aucune version précisée sont écartées et comptées à part.</p>
+      <p>Le <strong>score de protection</strong> est la moyenne pondérée des réglages vérifiables : conforme = 1, à améliorer = 0,5, à corriger = 0. Il ne tient pas compte des failles logicielles, présentées séparément. Les CVE d'un logiciel mis à jour ou désinstallé passent automatiquement à « Corrigé ».</p>
+
+      <h2>5. Sources et fréquences</h2>
       <table class="data-table">
         <thead><tr><th>Source</th><th>Apport</th><th>Fréquence recommandée</th></tr></thead>
         <tbody>

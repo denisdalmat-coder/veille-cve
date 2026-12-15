@@ -13,7 +13,7 @@ export const config = {
   publicUrl: env.PUBLIC_URL || `http://localhost:${int(env.PORT, 8080)}`,
 
   // Ingestion
-  autoSync: env.AUTO_SYNC === '1',
+  autoSync: env.AUTO_SYNC !== '0',
   syncIntervalMin: int(env.SYNC_INTERVAL_MIN, 120),
   nvdApiKey: env.NVD_API_KEY || '',
   nvdLookbackDays: int(env.NVD_LOOKBACK_DAYS, 7),

@@ -3,6 +3,7 @@ import {
 } from '/shared/scoring.js';
 import { ASSET_CSV_EXAMPLE } from '/shared/model.js';
 import { esc, hbars, hideTip, lineChart, stackedColumns, weatherIcon } from './charts.js';
+import { bindPc, loadPc, pcStrip } from './pc.js';
 
 /* =====================================================================
    État, utilitaires
@@ -123,22 +124,24 @@ function readHash() {
     f[k] = ARRAY_FILTERS.has(k) ? p.get(k).split(',').filter(Boolean) : p.get(k);
   }
   const [sort, dir] = (p.get('sort') || 'priority:desc').split(':');
-  return { view: p.get('v') || 'dashboard', cve: p.get('cve'), filters: f, sort, dir };
+  const filtered = Object.entries(f).some(([k, v]) => k !== 'perimeter' && v.length);
+  return { view: p.get('v') || (filtered ? 'list' : 'dashboard'), cve: p.get('cve'), filters: f, sort, dir };
 }
 
 /* =====================================================================
    Navigation
    ===================================================================== */
 function showView(view) {
-  state.view = ['dashboard', 'alerts', 'sources', 'method'].includes(view) ? view : 'dashboard';
+  state.view = ['dashboard', 'pc', 'list', 'alerts', 'sources', 'method'].includes(view) && (view !== 'pc' || globalThis.VEILLE_BACKEND) ? view : 'dashboard';
   $$('.view').forEach((v) => { v.hidden = v.id !== `view-${state.view}`; });
-  $$('.tabs a').forEach((a) => {
+  $$('.nav a').forEach((a) => {
     if (a.dataset.view === state.view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   window.scrollTo({ top: 0 });
   if (state.view === 'alerts') loadAlerts();
   if (state.view === 'sources') loadSources();
+  if (state.view === 'pc') loadPc();
   if (state.view === 'dashboard' && state.dashboard) renderCharts(state.dashboard);
   writeHash();
 }
@@ -148,7 +151,7 @@ function showView(view) {
    ===================================================================== */
 function buildFilterControls() {
   const m = state.meta;
-  $('#f-tier').innerHTML = '<legend>Niveau</legend>' + TIERS.map((t) =>
+  $('#f-tier').innerHTML = '<legend class="sr-only">Niveau</legend>' + TIERS.map((t) =>
     `<label class="chip"><input type="checkbox" name="tier" value="${t.key}"><i class="dot ${t.key}"></i>${esc(t.label)}</label>`).join('');
   $('#f-status .dropdown-panel').innerHTML = `
     <div class="quick"><button type="button" class="btn small" data-quick="open">Ouvertes</button><button type="button" class="btn small" data-quick="all">Toutes</button></div>
@@ -190,7 +193,7 @@ function syncFormFromState() {
   const active = Object.entries(f).filter(([k, v]) => (Array.isArray(v) ? v.length : v !== '' && v != null)).length;
   $('#reset-filters').hidden = active === 0;
   $('#filter-count').textContent = active;
-  const advancedActive = ['vendor', 'product', 'perimeter', 'asset', 'exposure', 'ssvc', 'cvss_min', 'cvss_max', 'epss_min', 'published_from', 'published_to', 'detected_from', 'detected_to', 'overdue'].some((k) => f[k] !== '');
+  const advancedActive = ['detected_within', 'vendor', 'product', 'perimeter', 'asset', 'exposure', 'ssvc', 'cvss_min', 'cvss_max', 'epss_min', 'published_from', 'published_to', 'detected_from', 'detected_to', 'overdue'].some((k) => f[k] !== '');
   if (advancedActive) { $('#filters-advanced').hidden = false; $('#toggle-advanced').setAttribute('aria-expanded', 'true'); }
 }
 
@@ -213,7 +216,7 @@ function setFilters(patch, { scroll = false } = {}) {
   syncFormFromState();
   writeHash();
   refresh();
-  if (scroll) $('.table-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (scroll && state.view !== 'list') showView('list');
 }
 
 function bindFilters() {
@@ -248,10 +251,12 @@ function bindFilters() {
 /* =====================================================================
    Chargement des données du tableau de bord
    ===================================================================== */
+/** L'accueil ne suit que le périmètre ; les autres filtres ne concernent que la liste. */
+const scopeParams = () => new URLSearchParams(state.filters.perimeter ? { perimeter: state.filters.perimeter } : {});
 let refreshSeq = 0;
 async function refresh() {
   const seq = ++refreshSeq;
-  const dashParams = filtersToParams(state.filters, { skipStatus: true });
+  const dashParams = scopeParams();
   const listParams = filtersToParams(state.filters);
   listParams.set('sort', state.sort);
   listParams.set('dir', state.dir);
@@ -270,11 +275,10 @@ async function refresh() {
     exportParams.set('sort', state.sort);
     exportParams.set('dir', state.dir);
     $('#export-csv').href = `/api/cves/export.csv?${exportParams}`;
-    const scoped = [...dashParams.keys()].length > 0;
-    $('#scope-note').hidden = !(scoped || state.filters.status.length);
-    $('#scope-note').textContent = scoped
-      ? 'Météo, indicateurs et graphiques calculés sur le périmètre filtré (le filtre de statut ne s\'applique qu\'à la liste).'
-      : 'Le filtre de statut ne s\'applique qu\'à la liste : la météo et les indicateurs portent sur tout le cycle de vie.';
+    const scope = state.filters.perimeter;
+    $('#scope-note').textContent = scope ? `Périmètre affiché : ${scope}` : new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    $('#scope-clear').hidden = !scope;
+    if (state.meta.mode === 'local') pcStrip();
   } catch (err) {
     toast(`Chargement impossible : ${err.message}`);
   }
@@ -286,77 +290,63 @@ async function refresh() {
 function renderWeather(w) {
   const lvl = LEVEL_BY_KEY[w.level];
   const el = $('#weather');
-  el.className = `card weather ${w.level}`;
+  el.className = `sky ${w.level}`;
   const delta = w.previous_7d == null ? null : w.index - w.previous_7d;
-  const deltaHtml = delta == null ? '' : delta === 0
-    ? '<span class="delta flat">= stable vs J-7</span>'
-    : `<span class="delta ${delta > 0 ? 'bad' : 'good'}">${delta > 0 ? '▲' : '▼'} ${delta > 0 ? '+' : ''}${delta} pts vs J-7</span>`;
-  const pos = Math.min(100, Math.max(0, w.index));
+  const deltaText = delta == null ? '' : delta === 0 ? 'Stable depuis 7 jours' : `${delta > 0 ? 'En hausse' : 'En baisse'} de ${Math.abs(delta)} point${Math.abs(delta) > 1 ? 's' : ''} en 7 jours`;
   el.innerHTML = `
     ${weatherIcon(w.level)}
-    <div>
-      <div class="weather-kicker">Météo des menaces · ${esc(lvl.short)}</div>
-      <div class="weather-level">${esc(lvl.label)}</div>
-    </div>
-    <div class="weather-index">
-      <span class="hero">${w.index}</span><span class="hero-unit">/ 100</span>
-      ${deltaHtml}
-    </div>
-    <p class="weather-advice">${esc(lvl.advice)}</p>
-    ${w.capped ? `<p class="weather-capped">${esc(w.capped)}</p>` : ''}
+    <h2>${esc(lvl.label)}</h2>
+    <p class="sky-advice">${esc(lvl.advice)}</p>
+    <p class="sky-index"><strong>${w.index}</strong> sur 100<span>${esc(deltaText)}</span></p>
     <div class="scale" aria-hidden="true">
       <div class="scale-bar"><span class="calm"></span><span class="moderate"></span><span class="alert"></span><span class="storm"></span>
-        <i class="scale-marker" style="left:${pos}%"></i></div>
+        <i class="scale-marker" style="left:${Math.min(100, Math.max(0, w.index))}%"></i></div>
       <div class="scale-labels"><span>Calme</span><span>Modérée</span><span>Alerte forte</span><span>Tempête</span></div>
     </div>
-    <div class="contributors">
-      <h3>Principaux contributeurs</h3>
-      ${w.contributors.length ? `<ol>${w.contributors.map((c) => `
-        <li><button type="button" data-cve="${esc(c.id)}">
-          ${tierBadge(c.tier, c.priority)}
-          <span class="c-title"><span class="cve-id">${esc(c.id)}</span> · ${esc(c.title)}</span>
-          <span class="c-share">${Math.round(c.share * 100)} %</span>
-          <span class="meter" title="Part de la pression météo"><span style="width:${Math.round(c.share * 100)}%"></span></span>
-        </button></li>`).join('')}</ol>` : '<p class="muted">Aucune vulnérabilité ouverte dans ce périmètre.</p>'}
-      <p class="muted"><a href="#v=method">Comment l'indice est-il calculé ?</a></p>
-    </div>`;
-  $$('[data-cve]', el).forEach((b) => b.addEventListener('click', () => openDetail(b.dataset.cve)));
+    ${w.capped ? `<p class="sky-note">${esc(w.capped)}</p>` : ''}
+    <p class="sky-note"><a href="#v=method">Comprendre l'indice</a></p>`;
+  const list = $('#contributors');
+  list.innerHTML = w.contributors.length ? `<ol class="contributors">${w.contributors.map((c) => `
+    <li><button type="button" data-cve="${esc(c.id)}">
+      ${tierBadge(c.tier, c.priority)}
+      <span class="c-title"><strong>${esc(c.title)}</strong><span class="cell-sub">${esc(c.id)}${c.exploited ? ', déjà exploitée' : ''}</span></span>
+      <span class="c-share" title="Part dans l'indice">${Math.round(c.share * 100)} %</span>
+    </button></li>`).join('')}</ol>` : '<p class="muted">Aucune faille ouverte ici.</p>';
+  $$('[data-cve]', list).forEach((b) => b.addEventListener('click', () => openDetail(b.dataset.cve)));
 }
 
-function kpiTile({ label, value, unit = '', sub = '', onClick, dot }) {
-  const id = `kpi-${Math.random().toString(36).slice(2, 8)}`;
-  return { id, html: `<div class="card kpi${onClick ? ' clickable' : ''}" id="${id}" ${onClick ? 'role="button" tabindex="0"' : ''}>
-    <div class="kpi-label">${dot ? `<i class="dot ${dot}"></i>` : ''}${esc(label)}</div>
-    <div class="kpi-value">${value}${unit ? `<small>${unit}</small>` : ''}</div>
-    <div class="kpi-sub">${sub}</div></div>`, onClick };
+function kpiTile({ label, value, unit = '', sub = '', onClick, dot }, i) {
+  const tag = onClick ? 'button' : 'div';
+  return `<${tag} class="kpi" ${onClick ? `type="button" data-kpi="${i}"` : ''}>
+    <span class="kpi-label">${dot ? `<i class="dot ${dot}"></i>` : ''}${esc(label)}</span>
+    <span class="kpi-value">${value}${unit ? `<small>${unit}</small>` : ''}</span>
+    <span class="kpi-sub">${sub}</span></${tag}>`;
 }
 
 function deltaText(cur, prev, label) {
   if (prev == null) return '';
   const d = cur - prev;
-  if (d === 0) return `<span class="delta flat">= ${label}</span>`;
-  return `<span class="delta ${d > 0 ? 'bad' : 'good'}">${d > 0 ? '▲ +' : '▼ '}${d} ${label}</span>`;
+  if (d === 0) return `Stable ${label}`;
+  return `${d > 0 ? '+' : '−'}${Math.abs(d)} ${label}`;
 }
 
 function renderKpis(k) {
   const open = { status: [...OPEN_STATUSES] };
   const mttr = k.mttr_days == null ? '—' : nf1.format(k.mttr_days);
   const crit = k.mttr_by_tier?.critical;
+  // Chaque chiffre ouvre la liste correspondante, en gardant le périmètre affiché
+  const go = (patch) => () => setFilters({ ...structuredClone(DEFAULT_FILTERS), perimeter: state.filters.perimeter, ...patch }, { scroll: true });
   const tiles = [
-    kpiTile({ label: 'Critiques ouvertes', dot: 'critical', value: k.open_critical, sub: `${k.open_high} élevée(s) · ${k.open_total} ouverte(s) au total`, onClick: () => setFilters({ ...open, tier: ['critical'] }, { scroll: true }) }),
-    kpiTile({ label: 'Exploitées activement', value: k.exploited_open, sub: `dont ${k.kev_open} au catalogue CISA KEV`, onClick: () => setFilters({ ...open, exploited: 'yes' }, { scroll: true }) }),
-    kpiTile({ label: 'Hors SLA', value: k.overdue, sub: `${k.mitigated} mitigée(s) en risque résiduel`, onClick: () => setFilters({ ...open, overdue: 'yes' }, { scroll: true }) }),
-    kpiTile({ label: 'Nouvelles · 7 jours', value: k.new_7d, sub: deltaText(k.new_7d, k.new_prev_7d, 'vs 7 j précédents'), onClick: () => setFilters({ detected_within: '7' }, { scroll: true }) }),
-    kpiTile({ label: 'Nouvelles · 30 jours', value: k.new_30d, sub: deltaText(k.new_30d, k.new_prev_30d, 'vs 30 j précédents'), onClick: () => setFilters({ detected_within: '30' }, { scroll: true }) }),
-    kpiTile({ label: 'MTTR · 90 jours', value: mttr, unit: k.mttr_days == null ? '' : ' j', sub: `${k.mttr_count} remédiation(s)${crit?.days != null ? ` · Critique ${nf1.format(crit.days)} j` : ''}` }),
+    { label: 'Critiques ouvertes', dot: 'critical', value: k.open_critical, sub: `sur ${k.open_total} ouvertes`, onClick: go({ ...open, tier: ['critical'] }) },
+    { label: 'Déjà exploitées', value: k.exploited_open, sub: 'par des attaquants', onClick: go({ ...open, exploited: 'yes' }) },
+    { label: 'En retard', value: k.overdue, sub: 'délai de correction dépassé', onClick: go({ ...open, overdue: 'yes' }) },
+    { label: 'Nouvelles, 7 jours', value: k.new_7d, sub: deltaText(k.new_7d, k.new_prev_7d, 'par rapport aux 7 jours précédents'), onClick: go({ detected_within: '7' }) },
+    { label: 'Nouvelles, 30 jours', value: k.new_30d, sub: deltaText(k.new_30d, k.new_prev_30d, 'par rapport aux 30 jours précédents'), onClick: go({ detected_within: '30' }) },
+    { label: 'Délai moyen de correction', value: mttr, unit: k.mttr_days == null ? '' : ' j', sub: `${k.mttr_count} correction${k.mttr_count > 1 ? 's' : ''} en 90 jours${crit?.days != null ? `, critiques : ${nf1.format(crit.days)} j` : ''}` },
   ];
-  $('#kpis').innerHTML = tiles.map((t) => t.html).join('');
-  for (const t of tiles) {
-    if (!t.onClick) continue;
-    const el = document.getElementById(t.id);
-    el.addEventListener('click', t.onClick);
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.onClick(); } });
-  }
+  const el = $('#kpis');
+  el.innerHTML = tiles.map(kpiTile).join('');
+  $$('[data-kpi]', el).forEach((b) => b.addEventListener('click', tiles[b.dataset.kpi].onClick));
 }
 
 function renderPerimeters(list) {
@@ -366,7 +356,7 @@ function renderPerimeters(list) {
       <span class="p-name">${esc(p.perimeter)}</span>
       <span class="p-index">${p.index}<span class="p-level">${esc(WEATHER_LABEL[p.level])}</span></span>
       ${weatherIcon(p.level)}
-      <span class="p-sub">${p.open} CVE ouverte(s) · ${p.assets} actif(s)</span>
+      <span class="p-sub">${p.open} faille${p.open > 1 ? 's' : ''} ouverte${p.open > 1 ? 's' : ''}, ${p.assets} actif${p.assets > 1 ? 's' : ''}</span>
     </button>`).join('');
   $$('#perimeters .perimeter').forEach((b) => b.addEventListener('click', () => {
     const p = b.dataset.perimeter;
@@ -401,8 +391,8 @@ function slaCell(i) {
   if (!i.sla_due_at) return '—';
   const days = Math.ceil((Date.parse(i.sla_due_at) - Date.now()) / DAY);
   return days < 0
-    ? `<span class="sla-late">Dépassé +${-days} j</span><span class="cell-sub">${fmtDate(i.sla_due_at)}</span>`
-    : `J-${days}<span class="cell-sub">${fmtDate(i.sla_due_at)}</span>`;
+    ? `<span class="sla-late">${-days} j de retard</span><span class="cell-sub">${fmtDate(i.sla_due_at)}</span>`
+    : `${days === 0 ? "aujourd'hui" : `dans ${days} j`}<span class="cell-sub">${fmtDate(i.sla_due_at)}</span>`;
 }
 
 const SORT_LABEL = {
@@ -410,30 +400,32 @@ const SORT_LABEL = {
   sla: 'échéance SLA', id: 'identifiant', vendor: 'éditeur', status: 'statut',
 };
 
+/** « Redis Redis » et « Citrix Citrix NetScaler » se lisent mal : l'éditeur n'est répété que s'il apporte quelque chose. */
+const productName = ({ vendor, product }) => (!vendor || product?.toLowerCase().startsWith(vendor.toLowerCase()) ? product : [vendor, product].filter(Boolean).join(' ')) || 'éditeur inconnu';
+
 function renderTable(list) {
   const tbody = $('#cve-table tbody');
   const ids = new Set(list.items.map((i) => i.id));
   state.selected = new Set([...state.selected].filter((id) => ids.has(id))); // la sélection porte sur la page affichée
   const from = list.total ? (list.page - 1) * list.page_size + 1 : 0;
   const to = Math.min(list.total, list.page * list.page_size);
-  $('#table-summary').textContent = `${list.total} CVE correspondant aux filtres · triées par ${SORT_LABEL[state.sort] ?? state.sort} ${state.dir === 'asc' ? '(croissant)' : '(décroissant)'}${state.sort === 'priority' ? ', risque ouvert d\'abord' : ''}`;
+  const filtered = !$('#reset-filters').hidden;
+  $('#table-summary').textContent = `${list.total} vulnérabilité${list.total > 1 ? 's' : ''}${filtered ? ' pour ces filtres' : ' suivies'}, par ${SORT_LABEL[state.sort] ?? state.sort}${state.sort === 'priority' ? ', les ouvertes d\'abord' : ''}`;
   if (!list.items.length) {
-    tbody.innerHTML = '<tr><td colspan="11" class="empty-state">Aucune CVE ne correspond à ces filtres.</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${$('#reset-filters').hidden ? "Aucune vulnérabilité suivie pour l'instant." : 'Aucune vulnérabilité ne correspond à ces filtres.'}</td></tr>`;
   } else {
     tbody.innerHTML = list.items.map((i) => `
       <tr data-id="${esc(i.id)}" tabindex="0" class="${i.open ? '' : 'resolved'}">
         <td class="sel"><input type="checkbox" ${state.selected.has(i.id) ? 'checked' : ''} aria-label="Sélectionner ${esc(i.id)}"></td>
-        <td>${tierBadge(i.tier, i.priority)}<div class="tags">${ssvcTag(i.ssvc)}</div></td>
-        <td><span class="cve-id">${esc(i.id)}</span><span class="cell-sub">publiée ${fmtDate(i.published_at)}</span></td>
-        <td><span class="cell-title">${esc(i.title)}</span>
-          <span class="cell-sub">${esc(i.vendor ?? '')}${i.product ? ` · ${esc(i.product)}` : ''} · ${i.assets.length} actif(s)${i.assignee ? ` · ${esc(i.assignee)}` : ''}</span></td>
-        <td class="num">${fmtScore(i.cvss)}<span class="cell-sub">${i.cvss_version ? `v${i.cvss_version}` : 'non scorée'}</span></td>
-        <td class="num">${fmtPct(i.epss_score)}<span class="cell-sub">${i.epss_percentile != null ? `centile ${Math.round(i.epss_percentile * 100)}` : ''}</span></td>
-        <td>${i.exploited ? `Oui<div class="tags">${i.kev ? '<span class="tag kev">KEV</span>' : ''}${i.kev_ransomware ? '<span class="tag ransom">Rançongiciel</span>' : ''}</div>` : `<span class="muted">Non</span>${i.poc_public ? '<div class="tags"><span class="tag">PoC public</span></div>' : ''}`}</td>
-        <td>${esc(EXPOSURES[i.exposure]?.label.replace(' (Internet)', '') ?? 'Inconnue')}<span class="cell-sub">${esc(CRITICALITY[i.criticality]?.label ?? '')}</span></td>
-        <td>${statusPill(i.status)}</td>
-        <td>${relDays(i.detected_at)}<span class="cell-sub">${fmtDate(i.detected_at)}</span></td>
-        <td>${slaCell(i)}</td>
+        <td class="c-prio">${tierBadge(i.tier, i.priority)}<span class="cell-sub" title="Décision SSVC (CISA) : ${esc(SSVC_FR[i.ssvc])}">SSVC ${esc(SSVC_LABEL[i.ssvc])}</span></td>
+        <td class="c-main"><span class="cell-title">${esc(i.title)}</span>
+          <span class="cell-sub">${esc(i.id)}, ${esc(productName(i))}${i.assets.length ? `, ${i.assets.length === 1 ? esc(i.assets[0].name) : `${i.assets.length} actifs`}` : ''}${i.assignee ? `, suivi par ${esc(i.assignee)}` : ''}</span>
+          ${i.exploited || i.poc_public || i.exposure === 'external' ? `<div class="tags">${i.exploited ? `<span class="tag kev">Exploitée${i.kev ? ' (CISA KEV)' : ''}</span>` : ''}${i.kev_ransomware ? '<span class="tag ransom">Rançongiciel</span>' : ''}${!i.exploited && i.poc_public ? '<span class="tag">Code d\'attaque public</span>' : ''}${i.exposure === 'external' ? '<span class="tag">Exposée à Internet</span>' : ''}</div>` : ''}</td>
+        <td class="num c-opt">${fmtScore(i.cvss)}</td>
+        <td class="num c-opt">${fmtPct(i.epss_score)}</td>
+        <td class="c-status">${statusPill(i.status)}</td>
+        <td class="c-opt">${relDays(i.detected_at)}<span class="cell-sub">${fmtDate(i.detected_at)}</span></td>
+        <td class="c-sla">${slaCell(i)}</td>
       </tr>`).join('');
   }
   $$('#cve-table th[data-sort]').forEach((th) => {
@@ -443,9 +435,9 @@ function renderTable(list) {
   const pages = Math.max(1, Math.ceil(list.total / list.page_size));
   $('#pager').innerHTML = `<span>${from}–${to} sur ${list.total}</span>
     <div class="actions">
-      <button class="btn small" type="button" data-page="${list.page - 1}" ${list.page <= 1 ? 'disabled' : ''}>← Précédent</button>
+      <button class="btn small" type="button" data-page="${list.page - 1}" ${list.page <= 1 ? 'disabled' : ''}>Précédent</button>
       <span>Page ${list.page} / ${pages}</span>
-      <button class="btn small" type="button" data-page="${list.page + 1}" ${list.page >= pages ? 'disabled' : ''}>Suivant →</button>
+      <button class="btn small" type="button" data-page="${list.page + 1}" ${list.page >= pages ? 'disabled' : ''}>Suivant</button>
     </div>`;
 }
 
@@ -496,7 +488,7 @@ function bindBulk() {
    Rapport de direction (imprimable / PDF)
    ===================================================================== */
 async function openReport() {
-  const params = filtersToParams(state.filters, { skipStatus: true });
+  const params = scopeParams();
   const listParams = new URLSearchParams(params);
   listParams.set('status', OPEN_STATUSES.join(','));
   listParams.set('page_size', '500');
@@ -511,7 +503,7 @@ async function openReport() {
         <td>${fmtDate(i.sla_due_at)}${i.overdue ? '<span class="cell-sub sla-late">Dépassée</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
     const late = list.items.filter((i) => i.overdue);
     $('#report').innerHTML = `
-      <p class="muted">Rapport de veille des vulnérabilités · ${fmtDateTime(d.generated_at)}${[...params.keys()].length ? ' · périmètre filtré' : ''}${state.meta.demo ? ' · données de démonstration' : ''}</p>
+      <p class="muted">Rapport de veille des vulnérabilités · ${fmtDateTime(d.generated_at)}${state.filters.perimeter ? ` · ${esc(state.filters.perimeter)}` : ''}${state.meta.demo ? ' · données de démonstration' : ''}</p>
       <h1>${esc(lvl.label)} — indice ${d.weather.index} / 100</h1>
       <p>${esc(lvl.advice)}${delta}</p>
       <dl class="report-kpis">
@@ -531,6 +523,7 @@ async function openReport() {
 
 function bindReport() {
   $('#btn-report').addEventListener('click', openReport);
+  $('#scope-clear').addEventListener('click', () => setFilters({ perimeter: '' }));
   $('#report-print').addEventListener('click', () => window.print());
   $('#report-close').addEventListener('click', () => $('#report-dialog').close());
   $('#export-csv').addEventListener('click', async (e) => {
@@ -1043,7 +1036,7 @@ async function loadSources() {
       <dt>NVD</dt><dd>accès public sans clé (5 requêtes / 30 s)</dd>
       <dt>Digest</dt><dd>envoi manuel depuis l'onglet Alertes</dd>
       <dt>Stockage utilisé</dt><dd>${s.storage_kb} Ko (limite habituelle : 5 Mo)</dd>` : `
-      <dt>Synchronisation auto</dt><dd>${s.auto_sync ? `toutes les ${s.auto_sync} min` : 'désactivée (AUTO_SYNC=1)'}</dd>
+      <dt>Synchronisation auto</dt><dd>${s.auto_sync ? `toutes les ${s.auto_sync} min` : 'désactivée (AUTO_SYNC=0)'}</dd>
       <dt>Clé API NVD</dt><dd>${s.nvd_api_key ? 'configurée (50 requêtes / 30 s)' : 'absente (5 requêtes / 30 s) — NVD_API_KEY'}</dd>
       <dt>SMTP</dt><dd>${s.smtp_configured ? 'configuré' : 'non configuré (SMTP_HOST…)'}</dd>
       <dt>Digest quotidien</dt><dd>chaque jour à ${s.digest_hour} h (DIGEST_HOUR)</dd>
@@ -1069,18 +1062,30 @@ async function loadSources() {
 
     const btn = $('#btn-sync');
     btn.disabled = s.sync.running;
-    btn.textContent = s.sync.running ? 'Synchronisation en cours…' : 'Synchroniser maintenant';
+    btn.textContent = s.sync.running ? 'Mise à jour en cours…' : 'Mettre à jour maintenant';
     clearTimeout(syncPoll);
     if (s.sync.running) syncPoll = setTimeout(loadSources, 2500);
     else if (btn.dataset.waiting) {
       delete btn.dataset.waiting;
-      toast('Synchronisation terminée : priorités recalculées et règles d\'alerte évaluées.');
+      toast('Mise à jour terminée : priorités recalculées et alertes vérifiées.');
       await loadMeta();
       refresh();
     }
   } catch (err) {
     toast(`Chargement des sources impossible : ${err.message}`);
   }
+}
+
+const openAsset = (id) => setFilters({ ...structuredClone(DEFAULT_FILTERS), status: [...OPEN_STATUSES], asset: id }, { scroll: true });
+
+async function reloadAll() {
+  state.filters = structuredClone(DEFAULT_FILTERS);
+  state.page = 1;
+  await loadMeta();
+  buildFilterControls();
+  syncFormFromState();
+  writeHash();
+  await Promise.all([refresh(), loadSources()]);
 }
 
 function bindSources() {
@@ -1090,7 +1095,7 @@ function bindSources() {
     try {
       await api('/api/sync', { method: 'POST', body: { sources } });
       e.target.dataset.waiting = '1';
-      toast(`Synchronisation lancée (${sources.join(', ').toUpperCase()}). NVD sans clé API peut prendre quelques minutes.`);
+      toast(`Mise à jour lancée (${sources.join(', ').toUpperCase()}). NVD sans clé API peut prendre quelques minutes.`);
       loadSources();
     } catch (err) { toast(err.message); }
   });
@@ -1117,15 +1122,6 @@ function bindSources() {
       loadSources();
     } catch (err) { toast(err.message); }
   });
-  const reloadAll = async () => {
-    state.filters = structuredClone(DEFAULT_FILTERS);
-    state.page = 1;
-    await loadMeta();
-    buildFilterControls();
-    syncFormFromState();
-    writeHash();
-    await Promise.all([refresh(), loadSources()]);
-  };
   const run = async (fn) => { try { await fn(); } catch (err) { toast(err.message); } };
   const onFile = (input, fn) => $(input).addEventListener('change', (e) => {
     const file = e.target.files[0];
@@ -1162,9 +1158,7 @@ function bindSources() {
   $('#assets-table').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-asset]');
     if (!tr) return;
-    state.view = 'dashboard';
-    showView('dashboard');
-    setFilters({ ...structuredClone(DEFAULT_FILTERS), asset: tr.dataset.asset }, { scroll: true });
+    openAsset(tr.dataset.asset);
   });
 }
 
@@ -1175,8 +1169,30 @@ async function loadMeta() {
   state.meta = await api('/api/meta');
   $('#demo-banner').hidden = !state.meta.demo;
   const last = state.meta.sources.map((s) => s.last_success).filter(Boolean).sort().pop();
-  $('#freshness').textContent = last ? `Synchronisé ${relTime(last)}` : 'Données d\'exemple';
+  const busy = state.meta.sync_running;
+  $('#freshness').className = `freshness${busy ? ' busy' : last ? ' live' : ''}`;
+  $('#freshness').textContent = busy ? 'Recherche de nouvelles failles…' : last ? `À jour ${relTime(last)}${state.meta.auto_sync ? ', automatique' : ', manuel'}` : state.meta.auto_sync ? 'Première mise à jour à venir' : 'Jamais mis à jour';
+  $$('[data-pc-only]').forEach((el) => { el.hidden = !globalThis.VEILLE_BACKEND; });
+  const changed = state.lastSync !== undefined && state.lastSync !== last;
+  state.lastSync = last;
+  if (changed) return true;
   api('/api/alerts?limit=1').then((a) => updatePendingBadge(a.pending_digest)).catch(() => {});
+  return false;
+}
+
+/** Les mises à jour se font en arrière-plan : l'affichage suit sans recharger la page. */
+async function follow() {
+  try {
+    if (await loadMeta()) {
+      const f = structuredClone(state.filters);
+      buildFilterControls();
+      state.filters = f;
+      syncFormFromState();
+      refresh();
+      if (state.view === 'alerts') loadAlerts();
+    }
+  } catch { /* serveur momentanément injoignable : nouvel essai au prochain passage */ }
+  setTimeout(follow, state.meta?.sync_running ? 5000 : 30000);
 }
 
 function initTheme() {
@@ -1222,6 +1238,8 @@ async function init() {
   bindRuleDialog();
   bindChannelDialog();
   bindSources();
+  $('#nav-pc').hidden = !globalThis.VEILLE_BACKEND;
+  bindPc({ api, toast, openAsset, refreshAll: async () => { await loadMeta(); buildFilterControls(); syncFormFromState(); refresh(); } });
   $('#drawer-backdrop').addEventListener('click', closeDetail);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.detailId && !$('dialog[open]')) closeDetail(); });
   window.addEventListener('hashchange', () => { applyHash(); refresh(); });
@@ -1235,7 +1253,13 @@ async function init() {
   const ro = new ResizeObserver(debounce(() => { if (state.dashboard && state.view === 'dashboard') renderCharts(state.dashboard); }, 120));
   ro.observe($('.charts'));
   applyHash();
+  if (!location.hash && globalThis.VEILLE_BACKEND) {
+    // Ouvert par le lanceur, sans analyse : on commence par là
+    const pc = await api('/api/pc');
+    if (pc.agent && !pc.scan) showView('pc');
+  }
   await refresh();
+  setTimeout(follow, 8000);
 }
 
 init().catch((err) => {

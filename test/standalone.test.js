@@ -16,7 +16,7 @@ globalThis.VEILLE_DATASET = JSON.parse(fs.readFileSync(new URL('../data/sample-d
 const realInterval = globalThis.setInterval;
 const realTimeout = globalThis.setTimeout;
 globalThis.setInterval = () => 0;
-globalThis.setTimeout = (...a) => { const t = realTimeout(...a); t.unref?.(); return t; };
+globalThis.setTimeout = () => 0; // pas de synchronisation de fond pendant les tests
 registerHooks({
   resolve: (spec, ctx, next) => next(spec.startsWith('/shared/') ? new URL(`../src${spec}`, import.meta.url).href : spec, ctx),
 });

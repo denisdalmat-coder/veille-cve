@@ -2,32 +2,34 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2kBtkiaLtAzEyXM47tRRZNl6GpKZH7B4Yd5xLmhy+2c='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2fr+CGcYFj2zPE9vT6KGd0ez90x/WBLSTS69aR8z51c='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Veille CVE · Météo des menaces</title>
+  <title>Veille CVE, météo des menaces</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M18 46h28a9 9 0 0 0 1-17.9A13 13 0 0 0 22 25a10.5 10.5 0 0 0-4 21z' fill='%23257de0'/%3E%3Cpath d='M33 40l-6 12h6l-3 10 10-14h-6l3-8z' fill='%23ea580c'/%3E%3C/svg%3E">
   <style>
 /* =====================================================================
-   Veille CVE · Météo des menaces — feuille de style
-   Palette des niveaux validée (lisibilité daltonisme, séparation des
-   couleurs adjacentes) séparément en clair et en sombre.
+   Veille CVE, météo des menaces
+   Le ciel de l'accueil porte l'état général ; tout le reste est sobre.
+   Titres et chiffres en DIN (cadrans, instruments) ; texte en police système.
+   Couleurs de niveau validées (daltonisme, contraste) en clair et en sombre.
    ===================================================================== */
 :root {
   color-scheme: light;
-  --page: #f6f6f7;
+  --page: #edf2f5;
   --surface: #ffffff;
-  --surface-2: #f3f3f4;
-  --text: #191919;
-  --text-2: #5f6066;
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
-  --border: rgba(11, 11, 11, 0.10);
-  --border-strong: rgba(11, 11, 11, 0.18);
-  --accent: #1f6fd1;
+  --surface-2: #f1f5f8;
+  --text: #14242f;
+  --text-2: #52656f;
+  --grid: #e0e8ed;
+  --axis: #b4c3cc;
+  --border: #d8e2e8;
+  --border-strong: #b4c3cc;
+  --accent: #0b6293;
   --accent-ink: #ffffff;
-  --series-1: #257de0;
-  --focus: #1f6fd1;
+  --series-1: #1c7db5;
+  --focus: #0b6293;
+  --side: #12303f;
 
   /* Niveaux de priorité (ordinal) */
   --tier-critical: #9f1239;
@@ -39,172 +41,181 @@
   --w-alert: var(--tier-high);
   --w-moderate: var(--tier-medium);
   --w-calm: #0aac23;
-  --good-text: #006c10;
-  --bad-text: #b42318;
+  --good-text: #0a6b1c;
+  --bad-text: #b3261e;
 
-  --radius: 10px;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.04);
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  --radius: 12px;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --display: Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
 }
-
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) {
     color-scheme: dark;
-    --page: #0b0b0b; --surface: #191919; --surface-2: #222224; --text: #efefef; --text-2: #a1a1a6;
-    --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, 0.10); --border-strong: rgba(255, 255, 255, 0.18);
-    --accent: #4a8cf5; --accent-ink: #0b0b0b; --series-1: #338ced; --focus: #6aa6ff;
+    --page: #0e1a23; --surface: #15242f; --surface-2: #1e303d; --text: #e8eff3; --text-2: #a3b5c0;
+    --grid: #263a47; --axis: #486070; --border: #263a47; --border-strong: #3d5565;
+    --accent: #6db7e8; --accent-ink: #0e1a23; --series-1: #4a9fd8; --focus: #8ccbf3;
+    --side: #0a141b;
     --tier-critical: #f25c8a; --tier-high: #c4420c; --tier-medium: #bd9600; --tier-low: #4a8cf5;
-    --w-calm: #0aac23; --good-text: #53c556; --bad-text: #ff8a8a;
-    --shadow: none;
+    --w-calm: #0aac23; --good-text: #62cf68; --bad-text: #ff9b96;
   }
 }
 :root[data-theme="dark"] {
-  color-scheme: dark;
-  --page: #0b0b0b; --surface: #191919; --surface-2: #222224; --text: #efefef; --text-2: #a1a1a6;
-  --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, 0.10); --border-strong: rgba(255, 255, 255, 0.18);
-  --accent: #4a8cf5; --accent-ink: #0b0b0b; --series-1: #338ced; --focus: #6aa6ff;
-  --tier-critical: #f25c8a; --tier-high: #c4420c; --tier-medium: #bd9600; --tier-low: #4a8cf5;
-  --w-calm: #0aac23; --good-text: #53c556; --bad-text: #ff8a8a;
-  --shadow: none;
+    color-scheme: dark;
+    --page: #0e1a23; --surface: #15242f; --surface-2: #1e303d; --text: #e8eff3; --text-2: #a3b5c0;
+    --grid: #263a47; --axis: #486070; --border: #263a47; --border-strong: #3d5565;
+    --accent: #6db7e8; --accent-ink: #0e1a23; --series-1: #4a9fd8; --focus: #8ccbf3;
+    --side: #0a141b;
+    --tier-critical: #f25c8a; --tier-high: #c4420c; --tier-medium: #bd9600; --tier-low: #4a8cf5;
+    --w-calm: #0aac23; --good-text: #62cf68; --bad-text: #ff9b96;
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
-  font: 14px/1.45 var(--font);
+  display: grid; grid-template-columns: 232px minmax(0, 1fr); align-items: start; min-height: 100vh;
+  font: 15px/1.5 var(--font);
   color: var(--text);
   background: var(--page);
   -webkit-font-smoothing: antialiased;
 }
 a { color: var(--accent); }
 h1, h2, h3 { margin: 0; line-height: 1.25; }
-h1 { font-size: 22px; font-weight: 650; }
-h2 { font-size: 15px; font-weight: 650; }
-h3 { font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
-.muted { color: var(--text-2); margin: 2px 0 0; font-size: 13px; }
+h1, h2, .brand, .hero, .kpi-value, .big { font-family: var(--display); }
+h1 { font-size: 30px; font-weight: 600; letter-spacing: -.005em; }
+h2 { font-size: 19px; font-weight: 600; }
+h3 { font-size: 15px; font-weight: 650; }
+p { text-wrap: pretty; }
+.muted { color: var(--text-2); margin: 2px 0 0; font-size: 14px; }
+.link { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: -999px; top: 8px; z-index: 100; background: var(--surface); padding: 8px 12px; border-radius: 6px; }
 .skip:focus { left: 8px; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.mono { font-family: var(--mono); font-size: 12.5px; }
+.mono { font-family: var(--mono); font-size: 13.5px; }
 [hidden] { display: none !important; }
 
-/* ------------------------------ En-tête ------------------------------ */
-.topbar {
-  position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; gap: 24px;
-  padding: 10px 24px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+/* ------------------------------ Navigation ------------------------------ */
+.side {
+  position: sticky; top: 0; height: 100vh; z-index: 20; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 22px; padding: 22px 14px 16px;
+  background: var(--side); color: #dbe8ef;
 }
-.brand { display: flex; align-items: center; gap: 10px; }
-.brand-icon { width: 34px; height: 34px; fill: var(--series-1); }
-.brand-icon .bolt { fill: var(--tier-high); }
-.brand-title { font-weight: 700; font-size: 15px; }
-.brand-sub { font-size: 12px; color: var(--text-2); }
-.tabs { display: flex; gap: 2px; flex: 1; }
-.tabs a {
-  padding: 8px 12px; border-radius: 8px; color: var(--text-2); text-decoration: none; font-weight: 550;
-  display: inline-flex; align-items: center; gap: 6px;
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 21px; font-weight: 600; color: #fff; text-decoration: none; }
+.brand-icon { width: 36px; height: 36px; fill: #8ccbf3; }
+.brand-icon .bolt { fill: #ff8a3d; }
+.nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.nav a {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 8px;
+  color: #c3d5df; text-decoration: none; font-weight: 550;
 }
-.tabs a:hover { background: var(--surface-2); color: var(--text); }
-.tabs a[aria-current="page"] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
-.topbar-right { display: flex; align-items: center; gap: 12px; }
-.freshness { font-size: 12px; color: var(--text-2); }
+.nav svg, .theme-btn svg { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav a:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.nav a[aria-current="page"] { background: #dff0fa; color: #12303f; }
+.nav .count { margin-left: auto; }
+.side :focus-visible { outline-color: #8ccbf3; }
+.side-foot { display: flex; flex-direction: column; gap: 10px; padding: 0 8px; font-size: 13.5px; }
+.freshness { margin: 0; color: #c3d5df; padding-left: 18px; position: relative; }
+.freshness::before { content: ""; position: absolute; left: 0; top: .45em; width: 9px; height: 9px; border-radius: 50%; border: 2px solid #8fa6b3; }
+.freshness.live::before { background: #4fd06a; border-color: #4fd06a; }
+.freshness.busy::before { border-color: #8ccbf3 transparent #8ccbf3 #8ccbf3; animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+.theme-btn { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0; background: none; border: 0; color: #c3d5df; font: inherit; cursor: pointer; }
+.theme-btn:hover { color: #fff; }
 .icon-btn {
-  width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
-  display: grid; place-items: center; cursor: pointer; color: var(--text);
+  width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); flex: none;
+  display: grid; place-items: center; cursor: pointer; color: var(--text); font-size: 15px;
 }
-.icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
 .count {
-  display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 700;
-  background: var(--accent); color: var(--accent-ink); text-align: center; line-height: 18px;
+  display: inline-block; min-width: 22px; padding: 0 7px; border-radius: 11px; font-size: 13.5px; font-weight: 700;
+  background: var(--accent); color: var(--accent-ink); text-align: center; line-height: 22px;
 }
+.side .count { background: #ffb27d; color: #35180a; }
 
 .demo-banner {
-  padding: 8px 24px; font-size: 13px;
-  background: color-mix(in srgb, var(--tier-medium) 14%, var(--surface));
-  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap;
+  padding: 12px 16px; margin-bottom: 22px; border-radius: 8px; border-left: 4px solid var(--tier-medium);
+  background: color-mix(in srgb, var(--tier-medium) 12%, var(--surface));
 }
+.demo-banner p { margin: 0; flex: 1 1 320px; }
 
-main { max-width: 1480px; margin: 0 auto; padding: 18px 24px 48px; }
-.view { display: flex; flex-direction: column; gap: 16px; }
+main { width: 100%; max-width: 1360px; margin: 0 auto; padding: 30px 32px 56px; }
+.view { display: flex; flex-direction: column; gap: 20px; }
 
 /* ------------------------------ Cartes ------------------------------ */
 .card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  box-shadow: var(--shadow); padding: 16px 18px;
+  padding: 20px 22px; min-width: 0;
 }
-.card-head { margin-bottom: 12px; }
+.card-head { margin-bottom: 14px; }
 .card-head.row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 /* ------------------------------ Boutons ------------------------------ */
 .btn {
-  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 15px;
   border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
   font: inherit; font-weight: 550; cursor: pointer; text-decoration: none; white-space: nowrap;
 }
 .btn:hover { background: var(--surface-2); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn.primary:hover { filter: brightness(1.08); }
+.btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
 .btn.ghost { border-color: transparent; background: transparent; }
 .btn.ghost:hover { background: var(--surface-2); }
-.btn.small { height: 28px; padding: 0 9px; font-size: 12.5px; }
+.btn.small { min-height: 34px; padding: 0 12px; font-size: 14px; }
 .btn.danger { color: var(--bad-text); }
 .btn[disabled] { opacity: .55; cursor: progress; }
 
 /* ------------------------------ Filtres ------------------------------ */
 .filters {
-  position: sticky; top: 55px; z-index: 15;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 10px 12px; box-shadow: var(--shadow);
+  padding: 14px 16px;
   display: flex; flex-direction: column; gap: 10px;
 }
 .filters-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .filters-row.advanced { padding-top: 10px; border-top: 1px solid var(--border); align-items: flex-end; }
-.filters label, .filters .range { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+.filters label, .filters .range { display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: var(--text-2); }
 .filters .range { flex-direction: row; align-items: center; gap: 6px; }
 .filters .range > span:first-child { margin-right: 2px; }
-.search { position: relative; flex: 1 1 240px; max-width: 360px; }
+.filters .search { position: relative; flex: 1 1 165px; display: block; }
 .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; fill: none; stroke: var(--text-2); stroke-width: 2; }
 input, select, textarea {
   font: inherit; color: var(--text); background: var(--surface);
-  border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 9px; min-height: 34px;
+  border: 1px solid var(--border-strong); border-radius: 8px; padding: 7px 11px; min-height: 40px;
 }
 textarea { resize: vertical; min-height: 60px; }
-.search input { width: 100%; padding-left: 32px; }
+.search input { width: 100%; padding-left: 36px; font-size: 15px; }
 .range input[type="number"] { width: 70px; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-fieldset > legend { font-size: 12px; color: var(--text-2); padding: 0; margin-bottom: 3px; }
+fieldset > legend { font-size: 14px; color: var(--text-2); padding: 0; margin-bottom: 3px; }
 .chips, .segmented { display: flex; flex-direction: column; }
 .chips { flex-direction: row; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chips > legend { width: 100%; margin-bottom: 0; }
 .chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px;
-  border: 1px solid var(--border-strong); background: var(--surface); cursor: pointer; font-size: 13px; color: var(--text);
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 13px; border-radius: 20px;
+  border: 1px solid var(--border-strong); background: var(--surface); cursor: pointer; font-size: 14px; color: var(--text);
 }
 .chip input { position: absolute; opacity: 0; pointer-events: none; }
-.chip:has(input:checked) { background: var(--surface-2); border-color: var(--text-2); font-weight: 600; }
+.filters .chip { flex-direction: row; align-items: center; font-size: 14px; color: var(--text); }
+.chip:has(input:checked) { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); border-color: var(--accent); font-weight: 600; }
 .chip:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .segmented { flex-direction: row; flex-wrap: wrap; }
 .segmented > legend { width: 100%; }
 .segmented label { position: relative; }
 .segmented input { position: absolute; opacity: 0; }
 .segmented span {
-  display: inline-block; padding: 0 11px; line-height: 30px; border: 1px solid var(--border-strong); margin-left: -1px;
-  cursor: pointer; font-size: 13px; color: var(--text); background: var(--surface);
+  display: inline-block; padding: 0 11px; line-height: 38px; border: 1px solid var(--border-strong); margin-left: -1px;
+  cursor: pointer; font-size: 14px; color: var(--text); background: var(--surface);
 }
 .segmented label:first-of-type span { border-radius: 8px 0 0 8px; margin-left: 0; }
 .segmented label:last-of-type span { border-radius: 0 8px 8px 0; }
-.segmented input:checked + span { background: var(--surface-2); font-weight: 650; box-shadow: inset 0 -2px 0 var(--accent); }
+.segmented input:checked + span { position: relative; background: color-mix(in srgb, var(--accent) 13%, var(--surface)); border-color: var(--accent); font-weight: 600; }
 .segmented input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
 .dropdown { position: relative; align-self: flex-end; }
 .dropdown summary {
-  list-style: none; cursor: pointer; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border-strong);
-  display: flex; align-items: center; gap: 4px; font-size: 13px;
+  list-style: none; cursor: pointer; height: 40px; padding: 0 13px; border-radius: 8px; border: 1px solid var(--border-strong);
+  display: flex; align-items: center; gap: 4px; font-size: 14px;
 }
 .dropdown summary::-webkit-details-marker { display: none; }
 .dropdown summary::after { content: "▾"; color: var(--text-2); margin-left: 4px; }
@@ -213,10 +224,9 @@ fieldset > legend { font-size: 12px; color: var(--text-2); padding: 0; margin-bo
   background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .14);
 }
-.dropdown-panel label { flex-direction: row; align-items: center; gap: 8px; padding: 6px; border-radius: 6px; color: var(--text); font-size: 13px; }
+.dropdown-panel label { flex-direction: row; align-items: center; gap: 8px; padding: 6px; border-radius: 6px; color: var(--text); font-size: 14px; }
 .dropdown-panel label:hover { background: var(--surface-2); }
 .dropdown-panel .quick { display: flex; gap: 6px; padding: 4px 6px 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
-.scope-note { font-size: 12.5px; color: var(--text-2); margin: -6px 2px 0; }
 
 /* ------------------------------ Badges ------------------------------ */
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
@@ -226,7 +236,7 @@ fieldset > legend { font-size: 12px; color: var(--text-2); padding: 0; margin-bo
 .dot.low { background: var(--tier-low); }
 .badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px;
-  font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--text);
+  font-size: 13.5px; font-weight: 600; white-space: nowrap; color: var(--text);
   background: var(--surface-2); border: 1px solid var(--border);
 }
 .badge.critical { background: color-mix(in srgb, var(--tier-critical) 14%, var(--surface)); border-color: color-mix(in srgb, var(--tier-critical) 35%, transparent); }
@@ -235,12 +245,12 @@ fieldset > legend { font-size: 12px; color: var(--text-2); padding: 0; margin-bo
 .badge.low { background: color-mix(in srgb, var(--tier-low) 12%, var(--surface)); border-color: color-mix(in srgb, var(--tier-low) 30%, transparent); }
 .badge .score { font-variant-numeric: tabular-nums; font-weight: 750; }
 .tag {
-  display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
-  padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border-strong); color: var(--text); background: var(--surface);
+  display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 600;
+  padding: 1px 8px; border-radius: 4px; border: 1px solid var(--border-strong); color: var(--text); background: var(--surface);
 }
 .tag.kev::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tier-critical); }
-.tag.ransom::before { content: "⚠"; font-size: 10px; }
-.status-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+.tag.ransom::before { content: ""; width: 6px; height: 6px; background: var(--tier-high); transform: rotate(45deg); }
+.status-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; white-space: nowrap; }
 .status-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--text-2); }
 .status-pill.new::before { border-color: var(--tier-critical); background: var(--tier-critical); }
 .status-pill.in_progress::before { border-color: var(--tier-high); background: linear-gradient(90deg, var(--tier-high) 50%, transparent 50%); }
@@ -248,97 +258,149 @@ fieldset > legend { font-size: 12px; color: var(--text-2); padding: 0; margin-bo
 .status-pill.fixed::before { border-color: var(--w-calm); background: var(--w-calm); }
 .status-pill.not_applicable::before { border-color: var(--axis); background: var(--axis); }
 
-/* ------------------------------ Vue d'ensemble ------------------------------ */
-.overview { display: grid; grid-template-columns: minmax(380px, 1.05fr) 1.6fr; gap: 16px; }
-.weather { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; align-content: start; position: relative; overflow: hidden; }
-.weather::before {
-  content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--wcolor, var(--axis));
+/* ------------------------------ Accueil ------------------------------ */
+.overview { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; }
+.sky {
+  --ink: #14303f;
+  position: relative; overflow: hidden; border-radius: 18px; padding: 30px 32px 24px; color: var(--ink);
+  display: flex; flex-direction: column; min-height: 360px;
 }
-.weather.storm { --wcolor: var(--w-storm); }
-.weather.alert { --wcolor: var(--w-alert); }
-.weather.moderate { --wcolor: var(--w-moderate); }
-.weather.calm { --wcolor: var(--w-calm); }
-.weather-icon { width: 96px; height: 96px; grid-row: span 2; }
-.weather-kicker { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); font-weight: 650; }
-.weather-level { font-size: 26px; font-weight: 750; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.weather-index { display: flex; align-items: baseline; gap: 8px; }
-.hero { font-size: 52px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
-.hero-unit { font-size: 16px; color: var(--text-2); font-weight: 600; }
-.delta { font-size: 13px; font-weight: 650; display: inline-flex; align-items: center; gap: 3px; }
-.delta.bad { color: var(--bad-text); }
-.delta.good { color: var(--good-text); }
-.delta.flat { color: var(--text-2); }
-.weather-advice { grid-column: 1 / -1; margin: 4px 0 0; font-size: 13.5px; }
-.weather-capped { grid-column: 1 / -1; font-size: 12.5px; color: var(--text-2); margin: 0; }
-.scale { grid-column: 1 / -1; margin-top: 8px; }
-.scale-bar { position: relative; display: flex; gap: 2px; height: 8px; }
-.scale-bar > span { flex: 1; border-radius: 4px; opacity: .9; }
-.scale-bar .calm { background: var(--w-calm); }
-.scale-bar .moderate { background: var(--w-moderate); }
-.scale-bar .alert { background: var(--w-alert); }
-.scale-bar .storm { background: var(--w-storm); }
-.scale-marker {
-  position: absolute; top: -5px; width: 4px; height: 18px; border-radius: 2px; background: var(--text);
-  box-shadow: 0 0 0 2px var(--surface); transform: translateX(-2px);
-}
-.scale-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-2); margin-top: 4px; }
+.sky.calm { background: linear-gradient(#a9d8f3, #e4f4fc); }
+.sky.moderate { background: linear-gradient(#bfd3dc, #f3e9c9); }
+.sky.alert { --ink: #fff; background: linear-gradient(#33454f, #7a4a30); }
+.sky.storm { --ink: #fff; background: linear-gradient(#16232d, #57203a); }
+.sky .weather-icon { --text-2: #f5fafc; --surface: transparent; position: absolute; right: 18px; top: 8px; width: 190px; height: 190px; }
+.sky.calm .weather-icon { --w-calm: #f2a900; }
+.sky.moderate .weather-icon { --w-moderate: #f2a900; }
+.sky.alert .weather-icon { --w-alert: #9fd4f0; --text-2: #b9c7cf; }
+.sky.storm .weather-icon { --w-storm: #ffd23f; --text-2: #8fa0ab; }
+.sky h2 { font-size: 46px; line-height: 1.05; max-width: 8em; padding-right: 150px; }
+.sky-advice { font-size: 17px; margin: 12px 0 0; max-width: 34ch; padding-right: 20px; }
+.sky-index { margin: auto 0 0; padding-top: 22px; font-size: 16px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.sky-index strong { font: 600 60px/1 var(--display); }
+.sky-index span { margin-left: auto; font-weight: 600; }
+.sky-note { margin: 10px 0 0; font-size: 14px; }
+.sky a { color: inherit; }
+.sky :focus-visible { outline-color: var(--ink); }
+.scale { margin-top: 14px; }
+.scale-bar { position: relative; display: flex; gap: 3px; height: 8px; }
+.scale-bar > span { flex: 1; border-radius: 4px; background: color-mix(in srgb, var(--ink) 26%, transparent); }
+.sky.calm .scale-bar .calm, .sky.moderate .scale-bar .moderate, .sky.alert .scale-bar .alert, .sky.storm .scale-bar .storm { background: var(--ink); }
+.scale-marker { position: absolute; top: -6px; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 5px solid #14303f; transform: translateX(-10px); }
+.scale-labels { display: flex; font-size: 13.5px; margin-top: 9px; }
 .scale-labels span { flex: 1; text-align: center; }
-.contributors { grid-column: 1 / -1; margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
-.contributors ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+
+.contributors { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.contributors li + li { border-top: 1px solid var(--border); }
 .contributors li button {
-  width: 100%; display: grid; grid-template-columns: 7.4em 1fr auto; gap: 4px 10px; align-items: center; text-align: left;
-  background: none; border: 0; padding: 6px; border-radius: 8px; color: var(--text); font: inherit; cursor: pointer;
+  width: 100%; display: grid; grid-template-columns: 8.6em minmax(0, 1fr) auto; gap: 14px; align-items: center; text-align: left;
+  background: none; border: 0; padding: 11px 8px; border-radius: 8px; color: var(--text); font: inherit; cursor: pointer;
 }
 .contributors li button:hover { background: var(--surface-2); }
-.contributors .c-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-.contributors .c-share { font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--text-2); }
-.contributors .meter { grid-column: 2 / -1; }
+.contributors strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; line-height: 1.35; }
+.contributors .c-share { font-variant-numeric: tabular-nums; color: var(--text-2); }
 .meter { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--series-1) 18%, var(--surface)); overflow: hidden; }
 .meter > span { display: block; height: 100%; border-radius: 2px; background: var(--series-1); }
 
-.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.kpi { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 14px 16px; cursor: default; }
-.kpi.clickable { cursor: pointer; }
-.kpi.clickable:hover { border-color: var(--border-strong); }
-.kpi-label { font-size: 13px; color: var(--text-2); font-weight: 550; display: flex; align-items: center; gap: 6px; }
-.kpi-value { font-size: 32px; font-weight: 700; line-height: 1.1; }
-.kpi-value small { font-size: 15px; color: var(--text-2); font-weight: 600; margin-left: 2px; }
-.kpi-sub { font-size: 12.5px; color: var(--text-2); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+/* Une seule bande de chiffres : chacun ouvre la liste correspondante */
+.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.kpi { display: flex; flex-direction: column; gap: 3px; padding: 17px 18px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-left: 1px solid var(--border); }
+.kpi:first-child { border-left: 0; }
+button.kpi { cursor: pointer; }
+button.kpi:hover { background: var(--surface-2); }
+button.kpi:focus-visible { outline-offset: -3px; }
+.kpi-label { font-size: 14px; display: flex; align-items: center; gap: 7px; }
+.kpi-value { font-size: 36px; font-weight: 600; line-height: 1.15; }
+.kpi-value small { font-size: 17px; }
+.kpi-sub { font-size: 14px; line-height: 1.35; color: var(--text-2); }
 
-.perimeters { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.perimeters { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .perimeter {
-  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name icon" "index icon" "sub sub";
-  gap: 2px 8px; align-items: center; text-align: left;
-  padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  font: inherit; cursor: pointer; position: relative; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name icon" "index icon" "sub sub";
+  gap: 2px 8px; align-items: center; text-align: left; padding: 13px 15px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
 }
-.perimeter::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--wcolor, var(--axis)); }
-.perimeter.storm { --wcolor: var(--w-storm); }
-.perimeter.alert { --wcolor: var(--w-alert); }
-.perimeter.moderate { --wcolor: var(--w-moderate); }
-.perimeter.calm { --wcolor: var(--w-calm); }
-.perimeter:hover { border-color: var(--border-strong); }
-.perimeter[aria-pressed="true"] { border-color: var(--text-2); background: var(--surface-2); }
+.perimeter:hover { border-color: var(--axis); background: var(--surface-2); }
+.perimeter[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .sla-late { white-space: nowrap; }
-.perimeter svg { grid-area: icon; width: 44px; height: 44px; }
-.perimeter .p-name { grid-area: name; font-weight: 650; font-size: 13.5px; }
-.perimeter .p-index { grid-area: index; font-weight: 700; font-size: 24px; line-height: 1.15; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.perimeter .p-level { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
-.perimeter .p-sub { grid-area: sub; font-size: 12px; color: var(--text-2); }
+.perimeter svg { grid-area: icon; width: 50px; height: 50px; }
+.perimeter .p-name { grid-area: name; font-weight: 600; }
+.perimeter .p-index { grid-area: index; font: 600 26px/1.2 var(--display); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.perimeter .p-level { font: 500 14px var(--font); color: var(--text-2); }
+.perimeter .p-sub { grid-area: sub; font-size: 13.5px; color: var(--text-2); }
+
+/* ------------------------------ Mon PC ------------------------------ */
+.pc-strip { display: flex; align-items: center; gap: 20px; padding: 16px 22px; border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.pc-strip > div { flex: 1; }
+.pc-strip p { margin: 2px 0 0; }
+.pc-strip .gauge { width: 92px; }
+.gauge { width: 190px; flex: none; }
+.gauge path { fill: none; stroke-width: 11; stroke-linecap: butt; }
+.gauge .g-track { stroke: color-mix(in srgb, var(--series-1) 22%, var(--surface)); }
+.gauge .g-fill { stroke: var(--series-1); }
+.gauge .g-needle { fill: var(--text); stroke: none; }
+.gauge .g-hub { fill: var(--text); }
+.pc-body { display: flex; flex-direction: column; gap: 20px; }
+.pc-start { padding: 30px 34px; }
+.pc-start h2 { font-size: 25px; }
+.pc-start p, .pc-start li { max-width: 72ch; }
+.pc-start ol { padding-left: 22px; }
+.pc-start li { margin: 8px 0; padding-left: 4px; }
+.pc-progress p { margin: 0; }
+.bar { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--series-1) 20%, var(--surface)); overflow: hidden; margin: 12px 0 8px; }
+.bar span { display: block; height: 100%; background: var(--series-1); transition: width .5s; }
+.pc-error { margin: 0; border-color: var(--bad-text); }
+.pc-summary { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; }
+.pc-score { display: flex; align-items: center; gap: 26px; }
+.pc-score p { margin: 2px 0 0; }
+.big { font-size: 42px; font-weight: 600; line-height: 1.15; }
+.big small { font-size: 18px; color: var(--text-2); }
+.pc-vulns dl { display: flex; margin: 16px 0 0; gap: 12px 34px; flex-wrap: wrap; }
+.pc-vulns dt { font-size: 14px; color: var(--text-2); }
+.pc-vulns dd { margin: 0; font: 600 42px/1.15 var(--display); }
+.pc-vulns dd small { font: 400 14px var(--font); color: var(--text-2); }
+.pc-vulns .hot dd { color: var(--bad-text); }
+.st { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; flex: none; }
+.st svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.st.ok { color: var(--good-text); background: color-mix(in srgb, var(--w-calm) 16%, var(--surface)); }
+.st.warn { color: #3a2c00; background: var(--tier-medium); }
+.st.bad { color: #fff; background: #b3261e; }
+.st.unknown { color: var(--text-2); background: var(--surface-2); }
+.todo, .checks-list { list-style: none; margin: 0; padding: 0; }
+.todo li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 13px 0; }
+.todo li + li, .checks-list li + li { border-top: 1px solid var(--border); }
+.todo p { margin: 1px 0 0; color: var(--text-2); max-width: 85ch; }
+.todo strong, .checks-list strong, .toggle-row strong { font-weight: 600; }
+.checks-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 11px 0; }
+.pc-cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.pc-side { display: grid; gap: 20px; }
+.soft-state { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.soft-state > span:last-child { flex: 1 1 0; min-width: 0; }
+.tier-counts { display: flex; gap: 4px 14px; flex-wrap: wrap; }
+.tier-count { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.soft-state .cell-sub { flex-basis: 100%; }
+.note { font-size: 14px; color: var(--text-2); margin: 14px 0 0; }
+.more { margin-top: 12px; }
+.more summary { cursor: pointer; color: var(--accent); }
+.more ul { margin: 8px 0 0; padding-left: 20px; font-size: 14px; }
+.checks-list .more { margin-top: 4px; font-size: 14px; }
+.toggle-row { display: grid; grid-template-columns: auto 1fr; gap: 14px; padding: 11px 0; cursor: pointer; }
+.toggle-row:has(input:disabled) { opacity: .6; cursor: default; }
 
 /* ------------------------------ Graphiques ------------------------------ */
-.charts { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 16px; }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.charts .wide { grid-column: 1 / -1; }
 .chart { position: relative; width: 100%; height: 230px; }
 .chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.chart text { font: 11px var(--font); fill: var(--text-2); font-variant-numeric: tabular-nums; }
+.chart text { font: 12.5px var(--font); fill: var(--text-2); font-variant-numeric: tabular-nums; }
 .chart .grid line { stroke: var(--grid); stroke-width: 1; }
 .chart .baseline { stroke: var(--axis); stroke-width: 1; }
 .chart .ref { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 6 4; opacity: .55; }
-.chart .ref-label { font-size: 10.5px; }
+.chart .ref-label { font-size: 13.5px; }
 .chart .line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .area { fill: var(--series-1); opacity: .1; }
 .chart .end-dot { fill: var(--series-1); stroke: var(--surface); stroke-width: 2; }
-.chart .end-label { font-size: 12px; font-weight: 700; fill: var(--text); }
+.chart .end-label { font-size: 13px; font-weight: 700; fill: var(--text); }
 .chart .crosshair { stroke: var(--text-2); stroke-width: 1; }
 .chart .hover-dot { fill: var(--series-1); stroke: var(--surface); stroke-width: 2; }
 .chart .bar { fill: var(--series-1); }
@@ -348,15 +410,15 @@ fieldset > legend { font-size: 12px; color: var(--text-2); padding: 0; margin-bo
 .chart .seg-low { fill: var(--tier-low); }
 .chart .hit { fill: transparent; cursor: pointer; }
 .chart .hit:hover + g rect, .chart .col:hover rect.seg { opacity: .85; }
-.chart .bar-label { font-size: 12px; fill: var(--text); font-weight: 650; }
-.chart .cat-label { font-size: 12px; fill: var(--text); }
-.chart .empty { font-size: 13px; }
-.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--text-2); margin: -4px 0 6px; }
+.chart .bar-label { font-size: 13.5px; fill: var(--text); font-weight: 650; }
+.chart .cat-label { font-size: 13.5px; fill: var(--text); }
+.chart .empty { font-size: 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; color: var(--text-2); margin: 3px 0 0; }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .tooltip {
   position: fixed; z-index: 60; pointer-events: none; min-width: 140px; max-width: 280px;
   background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px;
-  padding: 8px 10px; font-size: 12.5px; box-shadow: 0 6px 20px rgba(0, 0, 0, .16);
+  padding: 8px 10px; font-size: 13.5px; box-shadow: 0 6px 20px rgba(0, 0, 0, .16);
 }
 .tooltip .tt-title { font-weight: 700; margin-bottom: 4px; }
 .tooltip .tt-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
@@ -365,30 +427,30 @@ fieldset > legend { font-size: 12px; color: var(--text-2); padding: 0; margin-bo
 
 /* ------------------------------ Tableau ------------------------------ */
 .table-tools { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
-.table-tools label { display: flex; flex-direction: column; font-size: 12px; color: var(--text-2); gap: 3px; }
+.table-tools label { display: flex; flex-direction: column; font-size: 14px; color: var(--text-2); gap: 3px; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 .cve-table th, .data-table th {
-  text-align: left; font-size: 12px; font-weight: 650; color: var(--text-2); padding: 8px 10px;
+  text-align: left; font-size: 13.5px; font-weight: 600; color: var(--text-2); padding: 10px 12px;
   border-bottom: 1px solid var(--border-strong); white-space: nowrap; background: var(--surface);
 }
 .cve-table th[data-sort] { cursor: pointer; user-select: none; }
 .cve-table th[data-sort]:hover { color: var(--text); }
 .cve-table th[aria-sort="descending"]::after { content: " ↓"; }
 .cve-table th[aria-sort="ascending"]::after { content: " ↑"; }
-.cve-table td, .data-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.cve-table td, .data-table td { padding: 13px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .cve-table tbody tr { cursor: pointer; }
 .cve-table tbody tr:hover, .data-table tbody tr.clickable:hover { background: var(--surface-2); }
 .cve-table tbody tr.resolved { color: var(--text-2); }
 .cve-table tbody tr.resolved .badge { opacity: .7; }
-.num { text-align: right; font-variant-numeric: tabular-nums; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 th.num { text-align: right; }
-.cve-id { font-family: var(--mono); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-.cell-sub { display: block; font-size: 12px; color: var(--text-2); margin-top: 2px; }
-.cell-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 440px; }
+.cve-id { font-weight: 600; white-space: nowrap; }
+.cell-sub { display: block; font-size: 13.5px; font-weight: 400; color: var(--text-2); margin-top: 2px; }
+.cell-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 62ch; font-weight: 600; }
 .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
 .sla-late { color: var(--bad-text); font-weight: 650; }
-.pager { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; font-size: 13px; color: var(--text-2); }
+.pager { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; font-size: 14px; color: var(--text-2); }
 .pager .actions { gap: 6px; }
 .empty-state { padding: 32px; text-align: center; color: var(--text-2); }
 
@@ -399,41 +461,41 @@ th.num { text-align: right; }
   background: var(--page); border-left: 1px solid var(--border-strong); overflow-y: auto;
   box-shadow: -12px 0 32px rgba(0, 0, 0, .18);
 }
-.drawer-inner { padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 14px; }
+.drawer-inner { padding: 24px 28px 44px; display: flex; flex-direction: column; gap: 16px; }
 .drawer-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
-.drawer-head h1 { font-size: 19px; margin-top: 4px; }
-.drawer-links { display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; }
-.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
+.drawer-head h1 { font-size: 24px; margin-top: 8px; }
+.drawer-links { display: flex; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
 .facts dt { color: var(--text-2); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .breakdown { display: flex; flex-direction: column; gap: 8px; }
-.bd-row { display: grid; grid-template-columns: 150px 1fr 70px; gap: 10px; align-items: center; font-size: 13px; }
+.bd-row { display: grid; grid-template-columns: 150px 1fr 70px; gap: 10px; align-items: center; font-size: 14px; }
 .bd-row .meter { height: 8px; border-radius: 4px; }
 .bd-row .meter > span { border-radius: 4px; }
 .bd-row .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
-.bd-detail { font-size: 12px; color: var(--text-2); grid-column: 1 / -1; margin-top: -6px; padding-left: 160px; }
+.bd-detail { font-size: 14px; color: var(--text-2); grid-column: 1 / -1; margin-top: -6px; padding-left: 160px; }
 .bd-total { display: flex; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 8px; font-weight: 700; }
 .callout { border-left: 3px solid var(--series-1); background: var(--surface-2); padding: 10px 12px; border-radius: 0 8px 8px 0; font-size: 13.5px; }
 .callout.warn { border-left-color: var(--tier-high); }
 .callout b { display: block; margin-bottom: 2px; }
 .triage { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.triage label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+.triage label { display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: var(--text-2); }
 .triage .full { grid-column: 1 / -1; }
 .triage-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
 .timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.timeline li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.timeline li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
 .timeline li:last-child { border-bottom: 0; }
 .timeline .tl-icon { width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; border: 2px solid var(--text-2); }
 .timeline .note .tl-icon { border-color: var(--series-1); background: var(--series-1); }
 .timeline .status .tl-icon { border-color: var(--w-calm); }
 .timeline .alert .tl-icon { border-color: var(--tier-critical); background: var(--tier-critical); }
-.timeline .meta { color: var(--text-2); font-size: 12px; }
+.timeline .meta { color: var(--text-2); font-size: 13px; }
 .timeline .body { white-space: pre-wrap; overflow-wrap: anywhere; }
-.data-table td, .data-table th { font-size: 13px; }
+.data-table td { font-size: 14px; }
 
 /* ------------------------------ Alertes & sources ------------------------------ */
-.alerts-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+.alerts-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; }
 .rule, .channel {
   display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: start;
   padding: 10px 0; border-bottom: 1px solid var(--border);
@@ -441,7 +503,7 @@ th.num { text-align: right; }
 .rule:last-child, .channel:last-child { border-bottom: 0; }
 .rule .r-name, .channel .r-name { font-weight: 650; }
 .rule .conds { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.cond { font-size: 12px; padding: 1px 7px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.cond { font-size: 13px; padding: 1px 7px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
 .cond.op { background: transparent; border: 0; color: var(--text-2); font-weight: 700; }
 .switch { position: relative; width: 34px; height: 20px; margin-top: 2px; }
 .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
@@ -450,22 +512,24 @@ th.num { text-align: right; }
 .switch input:checked + span { background: var(--accent); }
 .switch input:checked + span::after { transform: translateX(14px); }
 .switch input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
-.row-actions { display: flex; gap: 4px; }
-.sources { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.channel { grid-template-columns: auto minmax(0, 1fr); }
+.channel .row-actions { grid-column: 2; }
+.sources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .source .s-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.source .s-status { font-size: 12.5px; font-weight: 650; }
+.source .s-status { font-size: 13.5px; font-weight: 650; }
 .source .s-status.success { color: var(--good-text); }
 .source .s-status.error { color: var(--bad-text); }
 .checks { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
 .checks > legend { width: 100%; }
-.checks label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
+.checks label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text); }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
-.form-grid > label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--text-2); }
+.form-grid > label { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--text-2); }
 .form-grid .full { grid-column: 1 / -1; }
 .form-grid .checkline { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
 .form-grid .sla { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.form-grid .sla label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--text-2); }
-.form-error { color: var(--bad-text); margin: 0; min-height: 0; font-size: 13px; }
+.form-grid .sla label { display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; color: var(--text-2); }
+.form-error { color: var(--bad-text); margin: 0; min-height: 0; font-size: 14px; }
 .form-error:empty { display: none; }
 dialog {
   border: 1px solid var(--border-strong); border-radius: 12px; padding: 20px 22px; width: min(720px, 94vw);
@@ -482,9 +546,10 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 
 /* ------------------------------ Méthodologie ------------------------------ */
 .prose { max-width: 920px; }
+@media (max-width: 760px) { .prose .data-table { display: block; overflow-x: auto; } }
 .prose h1 { margin-bottom: 4px; }
-.prose h2 { font-size: 17px; margin-top: 10px; }
-.prose p, .prose li { font-size: 14.5px; line-height: 1.6; }
+.prose h2 { font-size: 21px; margin-top: 14px; }
+.prose p, .prose li { font-size: 15.5px; line-height: 1.6; }
 .formula {
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
   font-family: var(--mono); font-size: 13.5px; overflow-x: auto; margin: 0;
@@ -492,11 +557,13 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 
 /* ------------------------------ Sélection, rapport, données ------------------------------ */
 fieldset { position: relative; } /* contient les légendes masquées (.sr-only) */
-.cve-table .sel { width: 34px; cursor: default; }
+.cve-table .c-main { width: 46%; }
+.cve-table .sel { width: 40px; cursor: default; }
+input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color: var(--accent); }
 .bulk-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--surface-2); border-radius: 8px; }
 .bulk-bar[hidden], .data-actions[hidden], .checkline[hidden] { display: none; }
 .bulk-bar strong { align-self: center; }
-.bulk-bar label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+.bulk-bar label { display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: var(--text-2); }
 .bulk-bar .grow { flex: 1 1 200px; }
 .data-actions { margin-top: 14px; }
 .data-actions .actions { flex-wrap: wrap; }
@@ -506,99 +573,231 @@ fieldset { position: relative; } /* contient les légendes masquées (.sr-only) 
 #report h2 { font-size: 16px; margin: 22px 0 8px; }
 #report table { width: 100%; }
 .report-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin: 16px 0; }
-.report-kpis dt { font-size: 12px; color: var(--text-2); }
+.report-kpis dt { font-size: 14px; color: var(--text-2); }
 .report-kpis dd { margin: 0; font-size: 24px; font-weight: 700; }
 
 /* ------------------------------ Responsive ------------------------------ */
-@media (max-width: 1200px) {
-  .overview { grid-template-columns: 1fr; }
-  .charts { grid-template-columns: 1fr 1fr; }
-  .charts .wide { grid-column: 1 / -1; }
-  .alerts-grid { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1240px) {
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kpi:nth-child(4) { border-left: 0; }
+  .kpi:nth-child(n + 4) { border-top: 1px solid var(--border); }
+  .alerts-grid, .pc-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1080px) {
+  body { grid-template-columns: 76px minmax(0, 1fr); }
+  .side { padding: 18px 10px; align-items: center; }
+  .brand span, .side-foot { display: none; }
+  .brand { padding: 0; }
+  .nav { width: 100%; }
+  .nav a { flex-direction: column; gap: 3px; padding: 8px 0; font-size: 0; justify-content: center; position: relative; }
+  .nav .count { position: absolute; top: 2px; right: 4px; min-width: 18px; line-height: 18px; font-size: 11px; padding: 0 4px; }
+  .overview { grid-template-columns: minmax(0, 1fr); }
+  main { padding: 24px 22px 48px; }
 }
 @media (max-width: 760px) {
-  main { padding: 12px; }
-  .topbar { flex-wrap: wrap; gap: 8px 16px; padding: 8px 12px; }
-  .tabs { order: 3; width: 100%; flex: none; overflow-x: auto; scrollbar-width: none; }
-  .tabs a { white-space: nowrap; flex: none; padding: 8px 10px; }
-  .topbar-right { margin-left: auto; }
-  .freshness { display: none; }
+  body { display: block; padding-bottom: 68px; }
+  main { padding: 18px 14px 24px; }
+  h1 { font-size: 26px; }
+  .side { position: fixed; inset: auto 0 0 0; height: 64px; padding: 4px 4px; overflow: visible; }
+  .brand, .nav .nav-minor { display: none; }
+  .nav { flex-direction: row; gap: 2px; }
+  .nav a { flex: 1 1 0; min-width: 0; min-height: 54px; padding: 4px 0; font-size: 11.5px; letter-spacing: -.01em; }
+  .card { padding: 16px; }
+  .sky { padding: 22px 20px 18px; min-height: 330px; }
+  .sky .weather-icon { width: 120px; height: 120px; right: 8px; }
+  .sky h2 { font-size: 36px; padding-right: 100px; }
+  .sky-index span { margin-left: 0; width: 100%; }
+  .scale-labels { font-size: 12.5px; }
+  .contributors li button { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 11px 2px; }
+  .contributors .c-title { grid-column: 1 / -1; grid-row: 2; }
+  .contributors strong { white-space: normal; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi { padding: 13px 14px; border-left: 0; border-top: 1px solid var(--border); }
+  .kpi:nth-child(even) { border-left: 1px solid var(--border); }
+  .kpi:nth-child(-n + 2) { border-top: 0; }
+  .charts, .sources, .two-col, .triage, .form-grid, .pc-summary { grid-template-columns: minmax(0, 1fr); }
+  .form-grid .sla { grid-template-columns: 1fr 1fr; }
+  .pc-strip { flex-wrap: wrap; }
+  .pc-score { flex-wrap: wrap; }
+  .pc-start { padding: 20px 18px; }
+  .todo li { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .todo .btn { grid-column: 2; justify-self: start; }
   .rule, .channel { grid-template-columns: auto minmax(0, 1fr); }
   .rule .row-actions, .channel .row-actions { grid-column: 2; }
-  .filters { position: static; }
-  .kpis { grid-template-columns: 1fr 1fr; }
-  .charts { grid-template-columns: 1fr; }
-  .sources { grid-template-columns: 1fr; }
-  .two-col, .triage, .form-grid { grid-template-columns: 1fr; }
-  .weather-icon { width: 72px; height: 72px; }
-  .hero { font-size: 48px; }
-  .bd-row { grid-template-columns: 110px 1fr 56px; }
+  .bd-row { grid-template-columns: 110px 1fr 64px; }
   .bd-detail { padding-left: 0; }
+  .drawer-inner { padding: 16px 14px 32px; }
+  .toast { bottom: 80px; width: max-content; }
+  /* Liste des CVE : une carte par ligne plutôt qu'un tableau à faire défiler */
+  .cve-table thead, .cve-table .sel, .cve-table .c-opt { display: none; }
+  .cve-table, .cve-table tbody { display: block; }
+  .cve-table tr { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .cve-table td { display: block; padding: 0; border: 0; }
+  .cve-table .c-prio .cell-sub { display: none; }
+  .cve-table .c-main { grid-column: 1 / -1; width: auto; }
+  .cve-table .c-status { grid-column: 2; grid-row: 1; }
+  .cve-table .c-sla .cell-sub { display: inline; margin-left: 6px; }
 }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 @media (forced-colors: active) {
-  .dot, .scale-bar > span, .chart .seg-critical, .chart .seg-high, .chart .seg-medium, .chart .seg-low { forced-color-adjust: none; }
+  .dot, .st, .gauge path, .scale-bar > span, .chart .seg-critical, .chart .seg-high, .chart .seg-medium, .chart .seg-low { forced-color-adjust: none; }
 }
 @media print {
   :root { --text: #191919 !important; --text-2: #555 !important; --surface: #fff !important; --surface-2: #f3f3f3 !important; --page: #fff !important; --border: #ccc !important; }
   body:has(#report-dialog[open]) > :not(#report-dialog), .report-actions { display: none !important; }
   #report-dialog { position: static; width: auto; max-width: none; max-height: none; overflow: visible; border: 0; padding: 0; margin: 0; }
   #report tr { break-inside: avoid; }
-  .topbar, .filters, .demo-banner, .table-tools, .pager { display: none; }
-  .card { box-shadow: none; break-inside: avoid; }
+  body { display: block; }
+  .side, .filters, .demo-banner, .table-tools, .pager { display: none; }
+  .card { break-inside: avoid; }
 }
 </style>
 </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
-  <header class="topbar">
-    <div class="brand">
+  <header class="side">
+    <a class="brand" href="#v=dashboard">
       <svg class="brand-icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 46h28a9 9 0 0 0 1-17.9A13 13 0 0 0 22 25a10.5 10.5 0 0 0-4 21z"/><path class="bolt" d="M33 40l-6 12h6l-3 10 10-14h-6l3-8z"/></svg>
-      <div>
-        <div class="brand-title">Veille CVE</div>
-        <div class="brand-sub">Météo des menaces</div>
-      </div>
-    </div>
-    <nav class="tabs" aria-label="Sections">
-      <a href="#v=dashboard" data-view="dashboard">Tableau de bord</a>
-      <a href="#v=alerts" data-view="alerts">Alertes <span class="count" id="nav-pending" hidden></span></a>
-      <a href="#v=sources" data-view="sources">Sources &amp; inventaire</a>
-      <a href="#v=method" data-view="method">Méthodologie</a>
+      <span>Veille CVE</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#v=dashboard" data-view="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Accueil</span></a>
+      <a href="#v=pc" data-view="pc" id="nav-pc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg><span>Mon PC</span></a>
+      <a href="#v=list" data-view="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Vulnérabilités</span></a>
+      <a href="#v=alerts" data-view="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span>Alertes</span><span class="count" id="nav-pending" hidden></span></a>
+      <a href="#v=sources" data-view="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Réglages</span></a>
+      <a href="#v=method" data-view="method" class="nav-minor"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg><span>Méthode</span></a>
     </nav>
-    <div class="topbar-right">
-      <span class="freshness" id="freshness"></span>
-      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Basculer le thème clair / sombre" title="Thème clair / sombre">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+    <div class="side-foot">
+      <p class="freshness" id="freshness" role="status"></p>
+      <button class="theme-btn" id="theme-toggle" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span>Clair ou sombre</span>
       </button>
     </div>
   </header>
 
-  <div class="demo-banner" id="demo-banner" hidden>
-    <strong>Mode démonstration.</strong>
-    CVE publiques réelles ; inventaire, statuts et dates de détection simulés ; scores EPSS illustratifs.
-    <a href="#v=sources">Synchroniser avec NVD / CISA KEV / FIRST EPSS</a> pour obtenir les valeurs officielles.
-  </div>
-
   <main id="main">
-    <!-- ============================== TABLEAU DE BORD ============================== -->
-    <section class="view" id="view-dashboard" aria-label="Tableau de bord">
+    <div class="demo-banner" id="demo-banner" hidden>
+      <p><strong>Vous regardez une démonstration.</strong> Les failles sont réelles ; les équipements, les statuts et les dates sont fictifs. <span data-pc-only>Analysez votre PC pour les remplacer par vos données.</span></p>
+      <a class="btn small" href="#v=pc" data-pc-only>Analyser mon PC</a>
+    </div>
+
+    <!-- ============================== ACCUEIL ============================== -->
+    <section class="view" id="view-dashboard" aria-label="Accueil">
+      <div class="page-head">
+        <div>
+          <h1>Situation du jour</h1>
+          <p class="muted" id="scope-note"></p>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" id="scope-clear" hidden>Voir tous les périmètres</button>
+          <button class="btn" type="button" id="btn-report">Rapport de direction</button>
+        </div>
+      </div>
+
+      <div class="overview">
+        <article class="sky" id="weather" aria-live="polite"></article>
+        <section class="card first-card">
+          <header class="card-head"><h2>À traiter en premier</h2><p class="muted">Les failles qui pèsent le plus sur l'indice</p></header>
+          <div id="contributors"></div>
+        </section>
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+
+      <section class="pc-strip" id="pc-strip" hidden></section>
+
+      <section class="card">
+        <header class="card-head">
+          <h2>Par périmètre</h2>
+          <p class="muted">Cliquez sur un périmètre pour n'afficher que sa situation</p>
+        </header>
+        <div class="perimeters" id="perimeters"></div>
+      </section>
+
+      <div class="charts">
+        <section class="card wide">
+          <header class="card-head">
+            <h2>Indice sur 90 jours</h2>
+            <p class="muted">Reconstitué à partir des dates de détection et de résolution</p>
+          </header>
+          <div class="chart" id="chart-trend"></div>
+        </section>
+        <section class="card">
+          <header class="card-head">
+            <h2>Nouvelles failles par semaine</h2>
+            <div class="legend" id="legend-weekly"></div>
+          </header>
+          <div class="chart" id="chart-weekly"></div>
+        </section>
+        <section class="card">
+          <header class="card-head">
+            <h2>Éditeurs les plus touchés</h2>
+            <p class="muted">Nombre de failles ouvertes</p>
+          </header>
+          <div class="chart" id="chart-vendors"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============================== MON PC ============================== -->
+    <section class="view" id="view-pc" aria-label="Mon PC" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Mon PC</h1>
+          <p class="muted" id="pc-sub"></p>
+        </div>
+        <div class="actions" id="pc-actions"></div>
+      </div>
+      <div id="pc-body" class="pc-body"></div>
+      <input type="file" id="pc-file" accept=".json,application/json" hidden>
+    </section>
+
+    <!-- ============================== VULNÉRABILITÉS ============================== -->
+    <section class="view" id="view-list" aria-label="Vulnérabilités" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Vulnérabilités</h1>
+          <p class="muted" id="table-summary"></p>
+        </div>
+        <div class="table-tools">
+          <label>Trier par
+            <select id="sort-select">
+              <option value="priority:desc">Priorité</option>
+              <option value="sla:asc">Échéance la plus proche</option>
+              <option value="detected:desc">Détection la plus récente</option>
+              <option value="published:desc">Publication la plus récente</option>
+              <option value="cvss:desc">Gravité (CVSS)</option>
+              <option value="epss:desc">Risque d'exploitation (EPSS)</option>
+              <option value="ssvc:desc">Décision SSVC</option>
+              <option value="" hidden>Tri par colonne</option>
+            </select>
+          </label>
+          <a class="btn" id="export-csv" href="#" download>Exporter en CSV</a>
+        </div>
+      </div>
       <form class="filters" id="filters" autocomplete="off">
         <div class="filters-row">
           <label class="search">
             <span class="sr-only">Recherche</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-            <input type="search" name="q" placeholder="CVE, produit, mot-clé, actif…">
+            <input type="search" name="q" placeholder="Rechercher une faille, un produit, un actif">
           </label>
-          <fieldset class="chips" id="f-tier"><legend>Niveau</legend></fieldset>
+          <fieldset class="chips" id="f-tier"><legend class="sr-only">Niveau</legend></fieldset>
           <details class="dropdown" id="f-status">
             <summary>Statut : <span>tous</span></summary>
             <div class="dropdown-panel"></div>
           </details>
           <fieldset class="segmented" id="f-exploited">
-            <legend>Exploitée</legend>
+            <legend class="sr-only">Exploitation</legend>
             <label><input type="radio" name="exploited" value="" checked><span>Toutes</span></label>
-            <label><input type="radio" name="exploited" value="yes"><span>Oui</span></label>
-            <label><input type="radio" name="exploited" value="no"><span>Non</span></label>
+            <label><input type="radio" name="exploited" value="yes"><span>Exploitées</span></label>
+            <label><input type="radio" name="exploited" value="no"><span>Non exploitées</span></label>
           </fieldset>
+          <button type="button" class="btn ghost" id="toggle-advanced" aria-expanded="false" aria-controls="filters-advanced">Plus de filtres</button>
+          <button type="button" class="btn ghost" id="reset-filters" hidden>Réinitialiser <span class="count" id="filter-count"></span></button>
+        </div>
+        <div class="filters-row advanced" id="filters-advanced" hidden>
           <fieldset class="segmented" id="f-within">
             <legend>Détectée</legend>
             <label><input type="radio" name="detected_within" value="7"><span>7 j</span></label>
@@ -606,10 +805,6 @@ fieldset { position: relative; } /* contient les légendes masquées (.sr-only) 
             <label><input type="radio" name="detected_within" value="90"><span>90 j</span></label>
             <label><input type="radio" name="detected_within" value="" checked><span>Tout</span></label>
           </fieldset>
-          <button type="button" class="btn ghost" id="toggle-advanced" aria-expanded="false" aria-controls="filters-advanced">Plus de filtres</button>
-          <button type="button" class="btn ghost" id="reset-filters" hidden>Réinitialiser <span class="count" id="filter-count"></span></button>
-        </div>
-        <div class="filters-row advanced" id="filters-advanced" hidden>
           <label>Éditeur<select name="vendor"><option value="">Tous</option></select></label>
           <label>Produit<select name="product"><option value="">Tous</option></select></label>
           <label>Périmètre<select name="perimeter"><option value="">Tous</option></select></label>
@@ -640,69 +835,7 @@ fieldset { position: relative; } /* contient les légendes masquées (.sr-only) 
         </div>
       </form>
 
-      <div class="scope-note" id="scope-note" hidden></div>
-
-      <div class="overview">
-        <article class="card weather" id="weather" aria-live="polite"></article>
-        <div class="kpis" id="kpis"></div>
-      </div>
-
-      <section class="card perimeters-card">
-        <header class="card-head">
-          <h2>Météo par périmètre</h2>
-          <p class="muted">Priorité recalculée avec l'exposition et la criticité des seuls actifs du périmètre</p>
-        </header>
-        <div class="perimeters" id="perimeters"></div>
-      </section>
-
-      <div class="charts">
-        <section class="card chart-card wide">
-          <header class="card-head">
-            <h2>Indice météo sur 90 jours</h2>
-            <p class="muted">Reconstitué à partir des dates de détection et de résolution</p>
-          </header>
-          <div class="chart" id="chart-trend"></div>
-        </section>
-        <section class="card chart-card">
-          <header class="card-head">
-            <h2>Nouvelles détections par semaine</h2>
-            <p class="muted">12 dernières semaines, par niveau de priorité</p>
-          </header>
-          <div class="legend" id="legend-weekly"></div>
-          <div class="chart" id="chart-weekly"></div>
-        </section>
-        <section class="card chart-card">
-          <header class="card-head">
-            <h2>Éditeurs les plus exposés</h2>
-            <p class="muted">CVE ouvertes (Nouveau + En cours)</p>
-          </header>
-          <div class="chart" id="chart-vendors"></div>
-        </section>
-      </div>
-
       <section class="card table-card">
-        <header class="card-head row">
-          <div>
-            <h2>Vulnérabilités</h2>
-            <p class="muted" id="table-summary"></p>
-          </div>
-          <div class="table-tools">
-            <label>Trier par
-              <select id="sort-select">
-                <option value="priority:desc">Priorité (plus critique d'abord)</option>
-                <option value="ssvc:desc">Décision SSVC (Act d'abord)</option>
-                <option value="cvss:desc">CVSS décroissant</option>
-                <option value="epss:desc">EPSS décroissant</option>
-                <option value="detected:desc">Détection la plus récente</option>
-                <option value="published:desc">Publication la plus récente</option>
-                <option value="sla:asc">Échéance SLA la plus proche</option>
-                <option value="" hidden>Tri par colonne</option>
-              </select>
-            </label>
-            <button class="btn" type="button" id="btn-report">Rapport de direction</button>
-            <a class="btn" id="export-csv" href="#" download>Exporter CSV</a>
-          </div>
-        </header>
         <form class="bulk-bar" id="bulk-bar" hidden>
           <strong id="bulk-count"></strong>
           <label>Statut<select name="status"></select></label>
@@ -717,15 +850,12 @@ fieldset { position: relative; } /* contient les légendes masquées (.sr-only) 
               <tr>
                 <th scope="col" class="sel"><input type="checkbox" id="select-all" aria-label="Sélectionner toute la page"></th>
                 <th scope="col" data-sort="priority" aria-sort="descending">Priorité</th>
-                <th scope="col" data-sort="id">CVE</th>
                 <th scope="col" data-sort="vendor">Vulnérabilité</th>
-                <th scope="col" data-sort="cvss" class="num">CVSS</th>
-                <th scope="col" data-sort="epss" class="num">EPSS</th>
-                <th scope="col">Exploitée</th>
-                <th scope="col">Exposition</th>
+                <th scope="col" data-sort="cvss" class="num" title="Gravité intrinsèque, de 0 à 10">CVSS</th>
+                <th scope="col" data-sort="epss" class="num" title="Probabilité d'exploitation dans les 30 jours">EPSS</th>
                 <th scope="col" data-sort="status">Statut</th>
                 <th scope="col" data-sort="detected">Détectée</th>
-                <th scope="col" data-sort="sla">SLA</th>
+                <th scope="col" data-sort="sla">Échéance</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -739,11 +869,11 @@ fieldset { position: relative; } /* contient les légendes masquées (.sr-only) 
     <section class="view" id="view-alerts" aria-label="Alertes" hidden>
       <div class="page-head">
         <div>
-          <h1>Système d'alerte</h1>
-          <p class="muted">Règles combinables (OU / ET), diffusion temps réel ou digest quotidien, déduplication par CVE et escalade si le niveau s'aggrave.</p>
+          <h1>Alertes</h1>
+          <p class="muted">Les règles sont vérifiées à chaque mise à jour des sources. Une même faille n'alerte qu'une fois, sauf si son niveau s'aggrave.</p>
         </div>
         <div class="actions">
-          <button class="btn" type="button" id="btn-evaluate">Évaluer les règles</button>
+          <button class="btn" type="button" id="btn-evaluate">Vérifier maintenant</button>
           <button class="btn primary" type="button" id="btn-digest">Envoyer le digest</button>
         </div>
       </div>
@@ -778,8 +908,8 @@ fieldset { position: relative; } /* contient les légendes masquées (.sr-only) 
     <section class="view" id="view-sources" aria-label="Sources et inventaire" hidden>
       <div class="page-head">
         <div>
-          <h1>Sources de données &amp; inventaire</h1>
-          <p class="muted">Pipeline : CISA KEV → NVD (incrémental) → FIRST EPSS → recalcul des priorités → évaluation des règles.</p>
+          <h1>Réglages</h1>
+          <p class="muted">Sources de données, délais de correction, inventaire et sauvegarde.</p>
         </div>
         <div class="actions">
           <fieldset class="checks" id="sync-sources">
@@ -788,7 +918,7 @@ fieldset { position: relative; } /* contient les légendes masquées (.sr-only) 
             <label><input type="checkbox" value="nvd" checked> NVD</label>
             <label><input type="checkbox" value="epss" checked> EPSS</label>
           </fieldset>
-          <button class="btn primary" type="button" id="btn-sync">Synchroniser maintenant</button>
+          <button class="btn primary" type="button" id="btn-sync">Mettre à jour maintenant</button>
         </div>
       </div>
       <div class="sources" id="sources"></div>
@@ -803,7 +933,7 @@ fieldset { position: relative; } /* contient les légendes masquées (.sr-only) 
             <fieldset class="full sla">
               <legend>Délais de remédiation (SLA, en jours depuis la détection)</legend>
             </fieldset>
-            <label class="checkline full" data-local hidden><input type="checkbox" name="auto_sync"> Synchroniser automatiquement toutes les 2 h (tant que la page est ouverte)</label>
+            <label class="checkline full" data-local hidden><input type="checkbox" name="auto_sync"> Mettre à jour automatiquement toutes les 2 h, tant que l'application est ouverte</label>
             <label class="checkline full" data-local hidden><input type="checkbox" name="desktop"> Afficher les alertes temps réel en notification du bureau</label>
             <div class="full"><button class="btn primary" type="submit" id="btn-save-settings">Enregistrer</button></div>
           </form>
@@ -825,7 +955,7 @@ fieldset { position: relative; } /* contient les légendes masquées (.sr-only) 
       </div>
       <section class="card">
         <header class="card-head row">
-          <div><h2>Inventaire des actifs</h2><p class="muted">Cliquer sur un actif filtre le tableau de bord. L'import CSV ajoute ou met à jour les actifs ; la colonne CPE permet le rapprochement par version.</p></div>
+          <div><h2>Inventaire des actifs</h2><p class="muted">Cliquez sur un actif pour voir ses vulnérabilités. L'import CSV ajoute ou met à jour les actifs ; la colonne CPE permet le rapprochement par version.</p></div>
           <div class="actions">
             <button class="btn" type="button" id="btn-asset-template">Modèle CSV</button>
             <button class="btn" type="button" id="btn-asset-import">Importer un CSV…</button>
@@ -836,14 +966,14 @@ fieldset { position: relative; } /* contient les légendes masquées (.sr-only) 
         <div class="table-wrap"><table class="data-table" id="assets-table"></table></div>
       </section>
       <section class="card">
-        <header class="card-head"><h2>Journal d'ingestion</h2></header>
+        <header class="card-head"><h2>Journal des mises à jour</h2></header>
         <div class="table-wrap"><table class="data-table" id="runs-table"></table></div>
       </section>
     </section>
 
     <!-- ============================== MÉTHODOLOGIE ============================== -->
     <section class="view prose" id="view-method" aria-label="Méthodologie" hidden>
-      <h1>Méthodologie de priorisation</h1>
+      <h1>Comment les priorités sont calculées</h1>
       <p>Chaque CVE reçoit un <strong>score de priorité contextuel</strong> (0 à 100) qui combine la gravité intrinsèque, la menace réelle et le contexte de l'organisation. L'ensemble des CVE non traitées est ensuite agrégé en un <strong>indice météo</strong>.</p>
 
       <h2>1. Score de priorité</h2>
@@ -874,7 +1004,11 @@ fieldset { position: relative; } /* contient les légendes masquées (.sr-only) 
       <p>Chaque CVE reçoit aussi une décision <strong>SSVC</strong> selon l'arbre « CISA Coordinator » 2.0.3 : <strong>Act</strong> (agir immédiatement), <strong>Attend</strong> (prendre en charge plus vite que le cycle normal), <strong>Track*</strong> (suivre de près) ou <strong>Track</strong> (cycle normal). Elle complète le score et n'entre pas dans l'indice météo.</p>
       <p>L'arbre est officiel, mais ses entrées sont <strong>estimées automatiquement</strong> : exploitation (KEV ou preuve de concept), automatisable (attaque réseau, peu complexe, sans privilège ni interaction d'après le CVSS), impact technique total (confidentialité et intégrité élevées), impact sur la mission (criticité de l'actif : vital = fort, important ou inconnu = moyen, sinon faible).</p>
 
-      <h2>4. Sources et fréquences</h2>
+      <h2>4. Analyse du PC</h2>
+      <p>L'analyse lit, sans rien modifier, la liste des logiciels installés et les réglages de protection de Windows. Chaque logiciel reconnu est comparé, avec sa version, aux failles publiées par NVD. Les logiciels non reconnus sont listés à part : leur absence de faille n'est <strong>pas</strong> démontrée. Les failles de plus de deux ans sans aucune version précisée sont écartées et comptées à part.</p>
+      <p>Le <strong>score de protection</strong> est la moyenne pondérée des réglages vérifiables : conforme = 1, à améliorer = 0,5, à corriger = 0. Il ne tient pas compte des failles logicielles, présentées séparément. Les CVE d'un logiciel mis à jour ou désinstallé passent automatiquement à « Corrigé ».</p>
+
+      <h2>5. Sources et fréquences</h2>
       <table class="data-table">
         <thead><tr><th>Source</th><th>Apport</th><th>Fréquence recommandée</th></tr></thead>
         <tbody>
@@ -1975,8 +2109,8 @@ __m["src/shared/matcher.js"] = (() => {
 
 function parseCpe(cpe) {
   if (!cpe || !cpe.startsWith('cpe:2.3:')) return null;
-  const p = cpe.split(':');
-  return { part: p[2], vendor: p[3], product: p[4], version: p[5] ?? '*', update: p[6] ?? '*' };
+  const p = cpe.split(/(?<!\\):/);
+  return { part: p[2], vendor: p[3], product: p[4], version: p[5] ?? '*', update: p[6] ?? '*', swEdition: p[9] ?? '*', targetSw: p[10] ?? '*' };
 }
 
 const tokens = (v) => String(v).toLowerCase().match(/\d+|[a-z]+/g) ?? [];
@@ -1989,6 +2123,7 @@ function compareVersions(a, b) {
   for (let i = 0; i < n; i++) {
     const x = ta[i];
     const y = tb[i];
+    if (/^0+$/.test(x ?? y) && (x === undefined || y === undefined)) continue; // 24.09 = 24.09.00.0
     if (x === undefined) return /^\d/.test(y) ? -1 : 1; // 1.0 < 1.0.1 mais 1.0 > 1.0rc1
     if (y === undefined) return /^\d/.test(x) ? 1 : -1;
     const nx = /^\d+$/.test(x);
@@ -2014,21 +2149,40 @@ function versionInRange(version, m) {
   return true;
 }
 
+const javaUpdate = (u) => /^update_?(\d+)$/.exec(u)?.[1];
+
+/** Vrai si un critère CPE précis vise l'actif (édition et plateforme comprises quand elles sont connues). */
+function criterionMatches(a, version, m) {
+  if (m.vulnerable === false) return false;
+  const c = parseCpe(m.criteria);
+  if (!c || c.vendor !== a.vendor || c.product !== a.product) return false;
+  const known = (x) => x !== '*' && x !== '-';
+  if (known(a.targetSw) && known(c.targetSw) && a.targetSw !== c.targetSw) return false; // ex. version macOS d'un logiciel Windows
+  if (a.swEdition === 'esr' ? c.swEdition !== 'esr' : a.swEdition === '-' && known(c.swEdition)) return false; // Firefox ESR et classique
+  // « - » = version non applicable (souvent un couple OS/matériel) : jamais « toutes versions »
+  if (c.version === '-') return !version || version === '-';
+  if (c.version !== '*') {
+    if (compareVersions(version, c.version) !== 0) return false;
+    // Java : Oracle ne cite que la dernière mise à jour vulnérable ; les précédentes le sont aussi
+    const own = javaUpdate(a.update);
+    if (!own || c.update === '*') return true;
+    return Number(javaUpdate(c.update) ?? -1) >= Number(own);
+  }
+  const hasRange = m.versionStartIncluding || m.versionStartExcluding || m.versionEndIncluding || m.versionEndExcluding;
+  return hasRange ? versionInRange(version, m) : true;
+}
+
+/** « Toutes versions » : ni version ni plage. Vrai à la publication de la CVE, rarement des années plus tard. */
+function isUnbounded(m) {
+  return parseCpe(m.criteria)?.version === '*' && !m.versionStartIncluding && !m.versionStartExcluding && !m.versionEndIncluding && !m.versionEndExcluding;
+}
+
 /** Vrai si l'actif correspond à l'un des critères CPE vulnérables (format NVD cpeMatch). */
 function assetMatchesCpe(asset, cpeMatches) {
   const a = parseCpe(asset.cpe);
   if (!a) return false;
   const version = asset.version || a.version;
-  return cpeMatches.some((m) => {
-    if (m.vulnerable === false) return false;
-    const c = parseCpe(m.criteria);
-    if (!c || c.vendor !== a.vendor || c.product !== a.product) return false;
-    // « - » = version non applicable (souvent un couple OS/matériel) : jamais « toutes versions »
-    if (c.version === '-') return !version || version === '-';
-    if (c.version !== '*') return compareVersions(version, c.version) === 0;
-    const hasRange = m.versionStartIncluding || m.versionStartExcluding || m.versionEndIncluding || m.versionEndExcluding;
-    return hasRange ? versionInRange(version, m) : true;
-  });
+  return cpeMatches.some((m) => criterionMatches(a, version, m));
 }
 
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -2048,7 +2202,7 @@ function matchesKeywords(text, keywords = []) {
   return keywords.find((k) => k && hay.includes(String(k).toLowerCase())) ?? null;
 }
 
-return { parseCpe, compareVersions, versionInRange, assetMatchesCpe, assetMatchesName, matchesKeywords };
+return { parseCpe, compareVersions, versionInRange, criterionMatches, isUnbounded, assetMatchesCpe, assetMatchesName, matchesKeywords };
 })();
 // ---- src/shared/nvd-parse.js
 __m["src/shared/nvd-parse.js"] = (() => {
@@ -2175,6 +2329,286 @@ function kevRecord(v) {
 
 return { NVD_API, NVD_MAX_WINDOW_DAYS, nvdDate, displayVendor, vendorFromCna, parseNvdVulnerability, refreshableFields, kevRecord };
 })();
+// ---- src/shared/pc.js
+__m["src/shared/pc.js"] = (() => {
+/**
+ * Analyse du PC (module pur) : reconnaissance des logiciels relevés par pc/agent.ps1,
+ * indicateurs de protection et score. Aucune donnée n'est envoyée d'ici.
+ */
+const { assetMatchesCpe, compareVersions, criterionMatches, isUnbounded, parseCpe } = __m["src/shared/matcher.js"];
+
+const PC_PERIMETER = 'Ce PC';
+
+/* ------------------------------------------------------------------ */
+/* Logiciel installé → identifiant NVD (CPE)                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * [motif sur le nom affiché par Windows, éditeur CPE, produit CPE, nom court, options]
+ * Le premier motif qui convient l'emporte. Options :
+ *   fromName   : lire la version dans le nom (DisplayVersion inexploitable)
+ *   sw         : édition CPE (Firefox ESR)
+ *   untracked  : produit reconnu, mais dont NVD ne publie pas de versions comparables
+ */
+const OFFICE = "se met à jour par son propre canal ; NVD ne publie pas de numéros de version comparables. Vérifiez dans Word : Fichier, Compte, Options de mise à jour.";
+const PRODUCTS = [
+  [/^Google Chrome$/i, 'google', 'chrome', 'Google Chrome'],
+  [/^Microsoft Edge$/i, 'microsoft', 'edge_chromium', 'Microsoft Edge'],
+  [/^Mozilla Firefox .*ESR/i, 'mozilla', 'firefox', 'Firefox ESR', { sw: 'esr' }],
+  [/^Mozilla Firefox/i, 'mozilla', 'firefox', 'Firefox', { sw: '-' }],
+  [/^Mozilla Thunderbird/i, 'mozilla', 'thunderbird', 'Thunderbird'],
+  [/^Opera Stable/i, 'opera', 'opera_browser', 'Opera'],
+  [/^7-Zip /i, '7-zip', '7-zip', '7-Zip'],
+  [/^WinRAR /i, 'rarlab', 'winrar', 'WinRAR'],
+  [/^Adobe Acrobat Reader/i, 'adobe', 'acrobat_reader_dc', 'Adobe Acrobat Reader'],
+  [/^Adobe Acrobat/i, 'adobe', 'acrobat_dc', 'Adobe Acrobat'],
+  [/^Foxit PDF Editor/i, 'foxit', 'pdf_editor', 'Foxit PDF Editor'],
+  [/^Foxit (PDF )?Reader/i, 'foxit', 'pdf_reader', 'Foxit PDF Reader'],
+  [/^SumatraPDF/i, 'sumatrapdfreader', 'sumatrapdf', 'SumatraPDF'],
+  [/^Java\S* (\d+) Update (\d+)/i, 'oracle', 'jre', 'Java', { java: true, sw: '-' }],
+  [/^Python \d+\.\d+\.\d+ ?(\(|$)/i, 'python', 'python', 'Python', { fromName: true }],
+  [/^Node\.js/i, 'nodejs', 'node.js', 'Node.js'],
+  [/^Git( version [\d.]+)?$/i, 'git-scm', 'git', 'Git'],
+  [/^(Microsoft )?Visual Studio Code/i, 'microsoft', 'visual_studio_code', 'Visual Studio Code'],
+  [/^Microsoft (Windows Desktop Runtime|\.NET Runtime|ASP\.NET Core) ?-? ?\d+\.\d+\.\d+/i, 'microsoft', '.net', '.NET', { fromName: true }],
+  [/^PowerShell 7/i, 'microsoft', 'powershell', 'PowerShell'],
+  [/^Docker Desktop/i, 'docker', 'desktop', 'Docker Desktop'],
+  [/^IntelliJ IDEA/i, 'jetbrains', 'intellij_idea', 'IntelliJ IDEA'],
+  [/^Zoom( Workplace|$)/i, 'zoom', 'workplace_desktop', 'Zoom Workplace'],
+  [/^FortiClient/i, 'fortinet', 'forticlient', 'FortiClient'],
+  [/^GlobalProtect/i, 'paloaltonetworks', 'globalprotect', 'GlobalProtect'],
+  [/^Cisco Secure Client/i, 'cisco', 'secure_client', 'Cisco Secure Client'],
+  [/^Citrix Workspace/i, 'citrix', 'workspace', 'Citrix Workspace'],
+  [/^OpenVPN Connect/i, 'openvpn', 'connect', 'OpenVPN Connect'],
+  [/^OpenVPN \d/i, 'openvpn', 'openvpn', 'OpenVPN', { fromName: true }],
+  [/^AnyDesk/i, 'anydesk', 'anydesk', 'AnyDesk'],
+  [/^TeamViewer/i, 'teamviewer', 'teamviewer', 'TeamViewer'],
+  [/^TightVNC/i, 'tightvnc', 'tightvnc', 'TightVNC'],
+  [/^Ollama/i, 'ollama', 'ollama', 'Ollama'],
+  [/^VLC media player/i, 'videolan', 'vlc_media_player', 'VLC'],
+  [/^Notepad\+\+/i, 'notepad-plus-plus', 'notepad\\+\\+', 'Notepad++'],
+  [/^PuTTY/i, 'putty', 'putty', 'PuTTY'],
+  [/^WinSCP/i, 'winscp', 'winscp', 'WinSCP'],
+  [/^FileZilla( Client)? \d/i, 'filezilla-project', 'filezilla_client', 'FileZilla'],
+  [/^LibreOffice \d/i, 'libreoffice', 'libreoffice', 'LibreOffice'],
+  [/^OpenSSL \d/i, 'openssl', 'openssl', 'OpenSSL'],
+  [/^Wireshark/i, 'wireshark', 'wireshark', 'Wireshark'],
+  [/^GIMP \d/i, 'gimp', 'gimp', 'GIMP'],
+  [/^Inkscape/i, 'inkscape', 'inkscape', 'Inkscape'],
+  [/^Audacity/i, 'audacityteam', 'audacity', 'Audacity'],
+  [/^KeePass /i, 'keepass', 'keepass', 'KeePass'],
+  [/^IrfanView/i, 'irfanview', 'irfanview', 'IrfanView'],
+  [/^Oracle (VM )?VirtualBox/i, 'oracle', 'vm_virtualbox', 'VirtualBox'],
+  [/^VMware Workstation/i, 'vmware', 'workstation', 'VMware Workstation'],
+  [/^PostgreSQL \d/i, 'postgresql', 'postgresql', 'PostgreSQL'],
+  [/^MySQL Server/i, 'oracle', 'mysql_server', 'MySQL Server'],
+  [/^iTunes$/i, 'apple', 'itunes', 'iTunes'],
+  [/^Nextcloud/i, 'nextcloud', 'desktop', 'Nextcloud'],
+  [/^Microsoft OneDrive$/i, 'microsoft', 'onedrive', 'OneDrive'],
+  [/^Microsoft (365|Office)/i, 'microsoft', '365_apps', 'Microsoft 365 / Office', { untracked: OFFICE }],
+];
+
+const firstVersion = (s) => /\d+(?:\.\d+)+/.exec(String(s ?? ''))?.[0] ?? null;
+
+function windowsProduct(os) {
+  if (!os?.build || os.server) return null;
+  const eleven = os.build >= 22000; // ProductName indique encore « Windows 10 » sur Windows 11
+  const release = String(os.display_version || '').toLowerCase();
+  if (!/^\d\dh\d$/.test(release)) return null;
+  const version = `10.0.${os.build}.${os.ubr ?? 0}`;
+  const product = `windows_${eleven ? 11 : 10}_${release}`;
+  return { label: `Windows ${eleven ? 11 : 10} ${release.toUpperCase()}`, vendor: 'microsoft', product, version, cpe: `cpe:2.3:o:microsoft:${product}:${version}:*:*:*:*:*:*:*`, os: true };
+}
+
+/** Trie les logiciels d'une analyse : à comparer avec NVD, reconnus mais non comparables, non reconnus. */
+function identifySoftware(scan) {
+  const tracked = new Map();
+  const untracked = new Map();
+  const unknown = [];
+  const os = windowsProduct(scan.os);
+  if (os) tracked.set(`pc:${os.vendor}:${os.product}:${os.version}`, os);
+  for (const s of scan.software ?? []) {
+    const rule = PRODUCTS.find(([re]) => re.test(s.name));
+    if (!rule) { unknown.push({ name: s.name, version: s.version || null, publisher: s.publisher || null }); continue; }
+    const [re, vendor, product, label, opt = {}] = rule;
+    if (opt.untracked) { untracked.set(label, { label, version: s.version || null, reason: opt.untracked }); continue; }
+    let version = opt.fromName ? firstVersion(s.name) : firstVersion(s.version) ?? firstVersion(s.name);
+    let update = '*';
+    let shown = version;
+    if (opt.java) {
+      const [, major, up] = re.exec(s.name);
+      version = `1.${major}.0`;
+      update = `update${up}`;
+      shown = `${major}u${up}`;
+    }
+    if (!version) { unknown.push({ name: s.name, version: s.version || null, publisher: s.publisher || null }); continue; }
+    tracked.set(`pc:${vendor}:${product}:${shown}`, {
+      label, vendor, product, version, shown, cpe: `cpe:2.3:a:${vendor}:${product}:${version}:${update}:*:*:${opt.sw ?? '*'}:windows:*:*`, java: Boolean(opt.java),
+    });
+  }
+  return {
+    tracked: [...tracked].map(([id, t]) => ({ id, shown: t.version, ...t })),
+    untracked: [...untracked.values()],
+    unknown,
+  };
+}
+
+const nvdName = (t) => `cpe:2.3:${t.os ? 'o' : 'a'}:${t.vendor}:${t.product}`;
+
+/**
+ * Requêtes NVD d'un logiciel. Il en faut deux : la version exacte seule ignore les failles décrites
+ * par plage (« avant 24.07 »), et la plage seule ignore celles décrites sans version.
+ * Java n'est décrit que par version exacte (voir criterionMatches).
+ */
+function nvdQueries(t) {
+  const exact = { virtualMatchString: `${nvdName(t)}:${t.version}` };
+  if (t.java) return [exact];
+  return [{ virtualMatchString: nvdName(t), versionStart: t.version, versionStartType: 'including', versionEnd: t.version, versionEndType: 'including' }, exact];
+}
+const nvdAnyVersion = (t) => ({ virtualMatchString: nvdName(t), resultsPerPage: '1' });
+
+const VAGUE_MAX_AGE = 2 * 365 * 86400000;
+/**
+ * 'yes' : la version installée est visée ; 'vague' : CVE de plus de deux ans sans aucune version précisée
+ * (NVD en garde des années 2000 sur Firefox), comptée à part ; 'no' : non concerné.
+ */
+function pcMatch(t, cpeMatches, publishedAt, now = Date.now()) {
+  if (!assetMatchesCpe(t, cpeMatches)) return 'no';
+  if (assetMatchesCpe(t, cpeMatches.filter((m) => !isUnbounded(m)))) return 'yes';
+  return now - Date.parse(publishedAt) > VAGUE_MAX_AGE ? 'vague' : 'yes';
+}
+
+/** Version corrigée la plus basse qui couvre ce critère CVE, ou null si NVD ne la donne pas. */
+function fixedVersion(t, cpeMatches) {
+  const a = parseCpe(t.cpe);
+  const ends = cpeMatches.filter((m) => m.versionEndExcluding && criterionMatches(a, t.version, m)).map((m) => m.versionEndExcluding);
+  return ends.sort(compareVersions)[0] ?? null;
+}
+
+const highestVersion = (list) => list.filter(Boolean).sort(compareVersions).pop() ?? null;
+
+/* ------------------------------------------------------------------ */
+/* Indicateurs de protection                                            */
+/* ------------------------------------------------------------------ */
+
+// Fin des correctifs : [build, version, Famille/Pro, Entreprise/Éducation] — calendrier publié par Microsoft
+const WINDOWS_SUPPORT = [
+  [19045, 'Windows 10 22H2', '2025-10-14', '2025-10-14'],
+  [22000, 'Windows 11 21H2', '2023-10-10', '2024-10-08'],
+  [22621, 'Windows 11 22H2', '2024-10-08', '2025-10-14'],
+  [22631, 'Windows 11 23H2', '2025-11-11', '2026-11-10'],
+  [26100, 'Windows 11 24H2', '2026-10-13', '2027-10-12'],
+  [26200, 'Windows 11 25H2', '2027-10-12', '2028-10-10'],
+];
+const DAY = 86400000;
+const fr = (iso) => iso.split('-').reverse().join('/');
+// Services Windows habituels ; les ports dynamiques (49152 et plus) sont ouverts par Windows lui-même
+const WINDOWS_PROCESSES = new Set(['system', 'svchost', 'lsass', 'wininit', 'services', 'spoolsv', 'idle', '']);
+
+const CHECKS = [
+  ['updates', 'Mises à jour Windows', 20, (c) => {
+    const n = c.items.length;
+    if (!n) return ['ok', 'Aucune mise à jour en attente'];
+    const sec = c.items.filter((u) => u.security).length;
+    return [c.items.some((u) => u.severity === 'Critical') ? 'bad' : 'warn',
+      sec ? `${sec} correctif${sec > 1 ? 's' : ''} de sécurité à installer` : `${n} mise${n > 1 ? 's' : ''} à jour à installer`,
+      'Ouvrez Paramètres, puis Windows Update, et installez les mises à jour proposées.', c.items.map((u) => u.title)];
+  }],
+  ['last_update', 'Dernier correctif installé', 8, (c, s, now) => {
+    const days = Math.max(0, Math.floor((now - Date.parse(c.date)) / DAY));
+    const text = `${c.id} le ${fr(c.date)}`;
+    return days <= 35 ? ['ok', text] : [days <= 60 ? 'warn' : 'bad', `${text}, il y a ${days} jours`, 'Windows publie des correctifs chaque mois : vérifiez que Windows Update fonctionne.'];
+  }],
+  ['os_support', 'Version de Windows', 10, (c, s, now) => {
+    const ent = /Enterprise|Education/i.test(s.os.edition ?? '');
+    const row = WINDOWS_SUPPORT.find(([b]) => b === s.os.build);
+    const last = WINDOWS_SUPPORT[WINDOWS_SUPPORT.length - 1];
+    if (!row) {
+      if (s.os.build > last[0] && now < Date.parse(last[2])) return ['ok', `${s.os.display_version}, plus récente que ${last[1]}`];
+      return s.os.build < 22000 ? ['bad', `Version ${s.os.display_version || s.os.build}, qui ne reçoit plus de correctifs`, 'Passez à une version de Windows prise en charge.'] : null;
+    }
+    const end = row[ent ? 3 : 2];
+    const left = Math.floor((Date.parse(end) - now) / DAY);
+    if (left < 0) return ['bad', `${row[1]} ne reçoit plus de correctifs depuis le ${fr(end)}`, 'Passez à une version prise en charge (ou vérifiez que ce PC bénéficie du support étendu).'];
+    return left < 90 ? ['warn', `${row[1]}, corrigée jusqu'au ${fr(end)}`, 'Prévoyez le passage à la version suivante de Windows.'] : ['ok', `${row[1]}, corrigée jusqu'au ${fr(end)}`];
+  }],
+  ['antivirus', 'Antivirus', 20, (c) => {
+    if (!c.products.length) return null;
+    const on = c.products.filter((p) => p.active);
+    if (!on.length) return ['bad', `Aucune protection active (${c.products.map((p) => p.name).join(', ')})`, 'Ouvrez Sécurité Windows et réactivez la protection en temps réel.'];
+    const names = on.map((p) => p.name).join(', ');
+    return on.some((p) => p.up_to_date) ? ['ok', `${names}, actif et à jour`] : ['warn', `${names} est actif, mais ses définitions sont anciennes`, "Lancez la mise à jour des définitions de l'antivirus."];
+  }],
+  ['firewall', 'Pare-feu', 15, (c) => {
+    const label = { Domain: 'domaine', Private: 'privé', Public: 'public' };
+    const off = Object.keys(label).filter((k) => c[k] === false);
+    return off.length ? ['bad', `Désactivé sur le réseau ${off.map((k) => label[k]).join(', ')}`, 'Ouvrez Sécurité Windows, puis Pare-feu et protection du réseau, et réactivez-le.'] : ['ok', 'Actif sur tous les réseaux'];
+  }],
+  ['disk_encryption', 'Chiffrement du disque', 10, (c) => {
+    if ([1, 6].includes(c.state)) return ['ok', 'BitLocker protège le disque système'];
+    if ([3, 4, 5, 8].includes(c.state)) return ['warn', 'BitLocker est présent, mais la protection est incomplète ou suspendue', 'Ouvrez Gérer BitLocker et terminez ou reprenez la protection.'];
+    return c.state === 2 ? ['bad', "Le disque système n'est pas chiffré", "En cas de vol, les fichiers sont lisibles. Activez BitLocker ou le chiffrement de l'appareil."] : null;
+  }],
+  ['uac', 'Contrôle de compte (UAC)', 8, (c) => {
+    if (!c.enabled) return ['bad', 'Désactivé', "Réactivez le contrôle de compte d'utilisateur dans le Panneau de configuration."];
+    return c.prompt === 0 ? ['warn', 'Actif, mais sans demande de confirmation', "Remontez le niveau d'avertissement du contrôle de compte."] : ['ok', 'Actif'];
+  }],
+  ['secure_boot', 'Démarrage sécurisé', 5, (c) => (c.enabled ? ['ok', 'Actif'] : ['warn', 'Inactif', 'Activez Secure Boot dans le BIOS/UEFI du PC.'])],
+  ['admin_account', 'Compte utilisé', 5, (c) => (c.member ? ['warn', 'Votre compte est administrateur', 'Pour le travail quotidien, un compte standard limite les dégâts d\'un logiciel malveillant.'] : ['ok', 'Compte standard, sans droits administrateur'])],
+  ['remote_desktop', 'Bureau à distance', 5, (c) => {
+    if (!c.enabled) return ['ok', 'Désactivé'];
+    return c.nla ? ['warn', 'Activé, avec authentification préalable', "Désactivez-le s'il ne sert pas."] : ['bad', 'Activé sans authentification préalable (NLA)', 'Désactivez-le, ou exigez l\'authentification au niveau du réseau.'];
+  }],
+  ['auto_logon', 'Ouverture de session automatique', 5, (c) => (c.enabled ? ['bad', 'Le PC ouvre la session sans mot de passe', "Désactivez l'ouverture de session automatique."] : ['ok', 'Désactivée'])],
+  ['smb1', 'Partage de fichiers SMBv1', 5, (c) => (c.enabled ? ['bad', 'Protocole ancien activé (exploité par WannaCry)', 'Retirez « Support de partage de fichiers SMB 1.0 » dans les fonctionnalités Windows.'] : ['ok', 'Désactivé'])],
+  ['lsa_protection', 'Protection des identifiants (LSA)', 3, (c) => (c.enabled ? ['ok', 'Active'] : ['warn', 'Inactive', "Ouvrez Sécurité Windows, puis Sécurité de l'appareil, Isolation du noyau, et activez la protection LSA."])],
+  ['reboot', 'Redémarrage en attente', 3, (c) => (c.pending ? ['warn', 'Un redémarrage est nécessaire pour terminer des mises à jour', 'Redémarrez le PC.'] : ['ok', 'Aucun'])],
+  ['ports', 'Programmes à l\'écoute du réseau', 3, (c) => {
+    const apps = c.items.filter((p) => !WINDOWS_PROCESSES.has(String(p.process).toLowerCase()));
+    if (!apps.length) return ['ok', 'Seulement des services Windows'];
+    const names = [...new Set(apps.map((p) => p.process))];
+    return ['warn', `${names.length} programme${names.length > 1 ? 's' : ''} hors Windows : ${names.slice(0, 4).join(', ')}${names.length > 4 ? '…' : ''}`,
+      'Vérifiez que vous les connaissez. Le pare-feu peut déjà en bloquer l\'accès.', apps.map((p) => `${p.process}, port ${p.port}`)];
+  }],
+];
+const STATUS_ORDER = { bad: 0, warn: 1, unknown: 2, ok: 3 };
+
+/** Indicateurs et score 0-100 (conforme = 1, à améliorer = 0,5 ; les points non vérifiables sont exclus). */
+function pcIndicators(scan, now = Date.now()) {
+  let total = 0;
+  let got = 0;
+  const items = CHECKS.map(([key, label, weight, fn]) => {
+    const value = key === 'os_support' ? scan.os : scan.checks?.[key];
+    let r = null;
+    if (value) { try { r = fn(value, scan, now); } catch { r = null; } } // relevé incomplet : non vérifiable
+    if (!r) return { key, label, weight, status: 'unknown', detail: "Windows n'a pas communiqué cette information", advice: null, list: [] };
+    const [status, detail, advice = null, list = []] = r;
+    total += weight;
+    got += { ok: 1, warn: 0.5, bad: 0 }[status] * weight;
+    return { key, label, weight, status, detail, advice, list };
+  });
+  items.sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.weight - a.weight);
+  const count = (s) => items.filter((i) => i.status === s).length;
+  return { items, score: total ? Math.round((got / total) * 100) : null, ok: count('ok'), warn: count('warn'), bad: count('bad'), unknown: count('unknown') };
+}
+
+/** Vérifie et borne un fichier d'analyse (il peut venir d'un import manuel). */
+function normalizeScan(raw) {
+  const str = (v, max = 200) => String(v ?? '').slice(0, max);
+  const os = raw?.os;
+  if (raw?.schema !== 1 || !Array.isArray(raw.software) || !os || !Number.isInteger(os.build) || Number.isNaN(Date.parse(raw.scanned_at))) return null;
+  return {
+    schema: 1,
+    scanned_at: new Date(raw.scanned_at).toISOString(),
+    host: str(raw.host, 80),
+    os: { build: os.build, ubr: Number(os.ubr) || 0, display_version: str(os.display_version, 20), edition: str(os.edition, 60), server: Boolean(os.server) },
+    software: raw.software.slice(0, 1000).filter((s) => s?.name).map((s) => ({ name: str(s.name), version: str(s.version, 80), publisher: str(s.publisher) })),
+    checks: raw.checks && typeof raw.checks === 'object' ? raw.checks : {},
+  };
+}
+
+return { PC_PERIMETER, identifySoftware, nvdQueries, nvdAnyVersion, pcMatch, fixedVersion, highestVersion, pcIndicators, normalizeScan };
+})();
 // ---- public/js/local/notify.js
 __m["public/js/local/notify.js"] = (() => {
 /**
@@ -2289,6 +2723,7 @@ const { CRITICALITY, DEFAULT_SLA_DAYS, EXPOSURES, STATUS_LABEL, TIER_RANK, compu
 const { DAY, HttpError, RESOLVED, STATUS_KEYS, TEST_EVENT, buildMeta, clean, dashboardFor, enrichRow, eventPayload, exportCsv, listPage, matchRule, normalizeChannel, parseAssetsCsv, publicChannel, publicItem, statusOf, validateRule } = __m["src/shared/model.js"];
 const { assetMatchesCpe, assetMatchesName, matchesKeywords } = __m["src/shared/matcher.js"];
 const { NVD_API, NVD_MAX_WINDOW_DAYS, kevRecord, nvdDate, parseNvdVulnerability, refreshableFields } = __m["src/shared/nvd-parse.js"];
+const { PC_PERIMETER, fixedVersion, highestVersion, identifySoftware, normalizeScan, nvdAnyVersion, nvdQueries, pcIndicators, pcMatch } = __m["src/shared/pc.js"];
 const { deliver } = __m["public/js/local/notify.js"];
 
 const KEY = 'veille-cve:v1';
@@ -2310,9 +2745,9 @@ const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 let db = null;
 
-const defaultSettings = () => ({ sla_days: { ...DEFAULT_SLA_DAYS }, watch_keywords: [], last_digest_date: null, demo: false, auto_sync: false, desktop: false });
+const defaultSettings = () => ({ sla_days: { ...DEFAULT_SLA_DAYS }, watch_keywords: [], last_digest_date: null, demo: false, auto_sync: true, desktop: false, defaults: 2 });
 const emptyDb = () => ({
-  version: 1, assets: [], cves: {}, tracking: {}, links: {}, activity: [], channels: [], rules: [], events: [], runs: [], settings: defaultSettings(), seq: {},
+  version: 1, assets: [], cves: {}, tracking: {}, links: {}, activity: [], channels: [], rules: [], events: [], runs: [], settings: defaultSettings(), seq: {}, pc: null,
 });
 
 function save() {
@@ -2433,6 +2868,21 @@ async function seed() {
   for (const e of db.events) { e.created_at = alertDate(e.cve_id); if (e.delivered_at) e.delivered_at = e.created_at; }
   for (const a of db.activity) if (a.kind === 'alert') a.created_at = alertDate(a.cve_id);
   save();
+}
+
+/** Retire uniquement les éléments fictifs : l'inventaire et les CVE ajoutés par l'utilisateur sont conservés. */
+function clearDemo() {
+  const data = globalThis.VEILLE_DATASET;
+  if (!db.settings.demo || !data) { db.settings.demo = false; return; }
+  const fake = new Set(data.assets.map((a) => a.id));
+  db.assets = db.assets.filter((a) => !fake.has(a.id));
+  for (const links of Object.values(db.links)) for (const id of fake) delete links[id];
+  const gone = new Set(data.cves.map((c) => c.id).filter((id) => db.cves[id]?.source === 'sample' && !Object.keys(db.links[id] ?? {}).length));
+  for (const id of gone) { delete db.cves[id]; delete db.tracking[id]; delete db.links[id]; }
+  db.activity = db.activity.filter((a) => !gone.has(a.cve_id));
+  db.events = db.events.filter((e) => !gone.has(e.cve_id));
+  if (JSON.stringify(db.settings.watch_keywords) === JSON.stringify(data.settings?.watch_keywords ?? [])) db.settings.watch_keywords = [];
+  db.settings.demo = false;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2558,13 +3008,17 @@ function applyTracking(id, body) {
   if (note) logActivity(id, 'note', author, note, now);
 }
 
+const isPc = (a) => a.id.startsWith('pc:');
+
 function importAssets({ csv, mode = 'merge' }) {
   const { assets, errors } = parseAssetsCsv(csv);
   if (!assets.length) throw new HttpError(400, errors[0] ?? 'Aucun actif valide');
   const ids = new Set(assets.map((a) => a.id));
-  const kept = db.assets.filter((a) => !ids.has(a.id));
+  const others = db.assets.filter((a) => !ids.has(a.id));
+  const pc = others.filter(isPc); // les logiciels de ce PC viennent de l'analyse, pas du fichier
+  const kept = others.filter((a) => !isPc(a));
   const removed = mode === 'replace' ? kept.length : 0;
-  db.assets = mode === 'replace' ? assets : [...kept, ...assets];
+  db.assets = mode === 'replace' ? [...pc, ...assets] : [...others, ...assets];
   if (mode === 'replace') for (const links of Object.values(db.links)) for (const a of kept) delete links[a.id];
   let linked = 0;
   for (const id of Object.keys(db.tracking)) {
@@ -2595,6 +3049,25 @@ async function fetchJson(url) {
   throw new Error(`${new URL(url).host} : ${last.message}`);
 }
 
+let nvdNext = 0;
+/** Appels NVD espacés de 6,5 s, toutes tâches confondues (limite sans clé : 5 requêtes / 30 s). */
+async function nvd(params) {
+  const at = Math.max(Date.now(), nvdNext);
+  nvdNext = at + 6500;
+  await sleep(at - Date.now());
+  return fetchJson(`${NVD_API}?${new URLSearchParams(params)}`);
+}
+
+/** Met à jour une CVE déjà suivie sans écraser une fiche rédigée localement ou issue de KEV. */
+function mergeNvd(record) {
+  const cur = db.cves[record.id];
+  if (!cur || cur.source === 'nvd') { upsertCve(record); return; }
+  const patch = refreshableFields(record);
+  for (const k of ['vendor', 'product', 'cwe']) if (!cur[k] && record[k]) patch[k] = record[k];
+  if (!cur.affected?.length && record.affected.length) patch.affected = record.affected;
+  upsertCve(patch);
+}
+
 const names = (assets) => assets.map((a) => `${a.name} ${a.version ?? ''}`.trim()).join(', ');
 
 async function syncKev() {
@@ -2611,7 +3084,8 @@ async function syncKev() {
       continue;
     }
     if (v.dateAdded < since) continue;
-    const matched = db.assets.filter((a) => assetMatchesName(a, v.vendorProject, v.product));
+    // KEV ne donne pas de version : les logiciels de ce PC, eux, sont comparés version par version avec NVD
+    const matched = db.assets.filter((a) => !isPc(a) && assetMatchesName(a, v.vendorProject, v.product));
     const kw = matchesKeywords(`${v.vendorProject} ${v.product} ${v.vulnerabilityName} ${v.shortDescription}`, db.settings.watch_keywords);
     if (!matched.length && !kw) continue;
     upsertCve(rec);
@@ -2629,12 +3103,11 @@ async function syncKev() {
 
 async function enrichFromNvd(ids) {
   for (const id of ids.slice(0, 20)) {
-    const v = (await fetchJson(`${NVD_API}?cveId=${encodeURIComponent(id)}`)).vulnerabilities?.[0];
+    const v = (await nvd({ cveId: id })).vulnerabilities?.[0];
     if (v) {
       const { title, remediation, ...rest } = parseNvdVulnerability(v).record; // titre et action requise issus de KEV conservés
       upsertCve(rest);
     }
-    await sleep(6500);
   }
 }
 
@@ -2647,23 +3120,15 @@ async function syncNvd() {
   const assets = db.assets.filter((a) => a.cpe);
   const stats = { window_start: start.toISOString(), window_end: end.toISOString(), scanned: 0, updated: 0, imported: 0, linked: 0, pages: 0 };
   for (let index = 0; ; index += 2000) {
-    const qs = new URLSearchParams({ lastModStartDate: nvdDate(start), lastModEndDate: nvdDate(end), resultsPerPage: '2000', startIndex: String(index) });
-    const data = await fetchJson(`${NVD_API}?${qs}`);
+    const data = await nvd({ lastModStartDate: nvdDate(start), lastModEndDate: nvdDate(end), resultsPerPage: '2000', startIndex: String(index) });
     stats.pages++;
     for (const v of data.vulnerabilities ?? []) {
       stats.scanned++;
       const { record, cpeMatches, rejected } = parseNvdVulnerability(v);
       if (rejected) continue;
-      const matched = assets.filter((a) => assetMatchesCpe(a, cpeMatches));
-      const cur = db.cves[record.id];
-      if (cur && db.tracking[record.id]) {
-        if (cur.source === 'nvd') upsertCve(record);
-        else {
-          const patch = refreshableFields(record);
-          for (const k of ['vendor', 'product', 'cwe']) if (!cur[k] && record[k]) patch[k] = record[k];
-          if (!cur.affected?.length && record.affected.length) patch.affected = record.affected;
-          upsertCve(patch);
-        }
+      const matched = assets.filter((a) => (isPc(a) ? pcMatch(a, cpeMatches, record.published_at) === 'yes' : assetMatchesCpe(a, cpeMatches)));
+      if (db.cves[record.id] && db.tracking[record.id]) {
+        mergeNvd(record);
         const linked = linkAssets(record.id, matched, 'cpe');
         if (linked.length) { logActivity(record.id, 'ingest', 'ingestion', `Rattachée par rapprochement CPE (analyse NVD) : ${names(linked)}.`); stats.linked++; }
         stats.updated++;
@@ -2676,7 +3141,6 @@ async function syncNvd() {
       stats.imported++;
     }
     if (index + 2000 >= (data.totalResults ?? 0)) break;
-    await sleep(6500); // limite NVD sans clé : 5 requêtes / 30 s
   }
   return { stats };
 }
@@ -2725,6 +3189,164 @@ async function runSync(sources) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Analyse de ce PC (relevé fourni par pc/agent.ps1)                    */
+/* ------------------------------------------------------------------ */
+
+const PC_MAX_CVES = 30; // CVE suivies par logiciel ; au-delà, le total est affiché et la mise à jour les corrige toutes
+const PC_FRESH = 20 * 3600000;
+let pcRun = null;
+let pcError = null;
+
+/** Agent local : présent seulement quand la page est servie par Lancer-Veille-CVE.cmd. */
+async function agent(path, method = 'GET') {
+  if (location.protocol !== 'http:' || location.hostname !== 'localhost') return null;
+  try {
+    const res = await fetch(`/local/${path}`, { method, headers: { 'x-veille': '1' }, signal: AbortSignal.timeout(15000) });
+    return res.ok ? await res.json() : null;
+  } catch { return null; }
+}
+
+const productKey = (id) => id.split(':').slice(1, 3).join(':').replace(/windows_.*/, 'windows');
+
+function closeIfGone(cveId) {
+  const t = db.tracking[cveId];
+  if (!t || Object.keys(db.links[cveId] ?? {}).length || RESOLVED.has(t.status)) return;
+  const now = nowIso();
+  logActivity(cveId, 'status', 'analyse du PC', `Statut : ${STATUS_LABEL[t.status]} → ${STATUS_LABEL.fixed}. La version vulnérable n'est plus installée sur ce PC.`, now, { from_status: t.status, to_status: 'fixed' });
+  Object.assign(t, { status: 'fixed', status_changed_at: now, resolved_at: now, auto_fixed: true });
+}
+
+function track(asset, item, { record, fixed }) {
+  const { id } = record;
+  if (!record.remediation && fixed) record.remediation = `Mettre à jour ${item.label} vers la version ${fixed} ou une version plus récente.`;
+  record.description = record.description.slice(0, 1500);
+  record.refs = record.refs.slice(0, 8);
+  mergeNvd(record);
+  ensureTracking(id, { assets: [asset], matchedBy: 'pc', note: `Détectée par l'analyse de ce PC : ${item.label} ${item.shown}.` });
+  const t = db.tracking[id];
+  if (t.auto_fixed && t.status === 'fixed') {
+    logActivity(id, 'status', 'analyse du PC', `Statut : ${STATUS_LABEL.fixed} → ${STATUS_LABEL.new}. Une version vulnérable est de nouveau installée.`, nowIso(), { from_status: 'fixed', to_status: 'new' });
+    Object.assign(t, { status: 'new', status_changed_at: nowIso(), resolved_at: null, auto_fixed: false });
+  }
+}
+
+async function checkProduct(item) {
+  const matches = new Map();
+  const vague = new Set();
+  let seen = 0;
+  for (const query of nvdQueries(item)) {
+    for (let index = 0; ; index += 2000) {
+      const data = await nvd({ ...query, resultsPerPage: '2000', startIndex: String(index) });
+      const total = data.totalResults ?? 0;
+      seen += total;
+      for (const v of data.vulnerabilities ?? []) {
+        const { record, cpeMatches, rejected } = parseNvdVulnerability(v);
+        const m = rejected ? 'no' : pcMatch(item, cpeMatches, record.published_at);
+        if (m === 'vague') vague.add(record.id);
+        if (m === 'yes') matches.set(record.id, { record, fixed: fixedVersion(item, cpeMatches) });
+      }
+      if (index + 2000 >= total) break;
+    }
+  }
+  const found = [...matches.values()];
+  // Aucun résultat : produit sans faille connue, ou produit absent de NVD ? On ne confond pas les deux.
+  const key = productKey(item.id);
+  if (seen) db.pc.known[key] = true;
+  else if (!db.pc.known[key]) db.pc.known[key] = (await nvd(nvdAnyVersion(item))).totalResults > 0;
+
+  const asset = db.assets.find((a) => a.id === item.id);
+  const ctx = contextFromAssets([asset]);
+  found.sort((a, b) => computePriority(b.record, ctx).score - computePriority(a.record, ctx).score);
+  for (const f of found.slice(0, PC_MAX_CVES)) track(asset, item, f);
+  const ids = new Set(found.map((f) => f.record.id));
+  for (const [cveId, links] of Object.entries(db.links)) {
+    if (links[item.id] && !ids.has(cveId)) { delete links[item.id]; closeIfGone(cveId); }
+  }
+  db.pc.checks[item.id] = { at: nowIso(), total: found.length, ids: [...ids], vague: vague.size, known: db.pc.known[key], fix: highestVersion(found.map((f) => f.fixed)), error: null };
+}
+
+async function analyzePc(force) {
+  const { tracked } = identifySoftware(db.pc.scan);
+  const ids = new Set(tracked.map((t) => t.id));
+  db.assets = [...db.assets.filter((a) => !isPc(a)), ...tracked.map((t) => ({
+    id: t.id, name: `${t.label} ${t.shown}`, vendor: t.vendor, product: t.product.replace(/_/g, ' ').replace(/\\/g, ''), version: t.version, cpe: t.cpe,
+    perimeter: PC_PERIMETER, exposure: 'internal', criticality: 2, owner: null,
+  }))];
+  for (const id of Object.keys(db.pc.checks)) if (!ids.has(id)) delete db.pc.checks[id];
+  const todo = tracked.filter((t) => {
+    const c = db.pc.checks[t.id];
+    return force || !c || c.error || Date.now() - Date.parse(c.at) > PC_FRESH;
+  });
+  Object.assign(pcRun, { phase: 'nvd', done: 0, total: todo.length });
+  for (const item of todo) {
+    pcRun.current = item.label;
+    try { await checkProduct(item); } catch (err) {
+      db.pc.checks[item.id] = { ...db.pc.checks[item.id], at: nowIso(), error: String(err.message ?? err).slice(0, 200) };
+    }
+    pcRun.done++;
+    save();
+  }
+  // Versions remplacées ou désinstallées : on clôt, sauf si la nouvelle version n'a pas pu être vérifiée
+  const failed = new Set(tracked.filter((t) => db.pc.checks[t.id]?.error).map((t) => productKey(t.id)));
+  for (const [cveId, links] of Object.entries(db.links)) {
+    for (const id of Object.keys(links)) {
+      if (id.startsWith('pc:') && !ids.has(id) && !failed.has(productKey(id))) { delete links[id]; closeIfGone(cveId); }
+    }
+  }
+  pcRun.phase = 'epss';
+  if (Object.keys(db.tracking).length) await runSource('epss', syncEpss);
+  await evaluateRules();
+  save();
+}
+
+async function runPc({ scan = null, force = false } = {}) {
+  pcRun = { phase: 'scan', started_at: nowIso() };
+  pcError = null;
+  try {
+    if (!scan) {
+      if (!await agent('scan', 'POST')) throw new Error("L'agent local ne répond plus. Relancez Lancer-Veille-CVE.cmd.");
+      let st;
+      do { await sleep(2000); st = await agent('status'); } while (st?.scanning);
+      if (!st || st.error) throw new Error(st?.error ?? "L'agent local ne répond plus. Relancez Lancer-Veille-CVE.cmd.");
+      scan = normalizeScan(await agent('scan'));
+      if (!scan) throw new Error("Le relevé de ce PC est illisible.");
+    }
+    while (running) await sleep(1000);
+    if (db.settings.demo) clearDemo();
+    db.pc = { checks: {}, known: {}, ...db.pc, scan };
+    await analyzePc(force);
+  } catch (err) {
+    pcError = String(err.message ?? err);
+  } finally { pcRun = null; }
+}
+
+async function pcState() {
+  const a = await agent('status');
+  const out = { agent: a, run: pcRun, error: pcError, auto: Boolean(db.pc?.auto), demo: db.settings.demo, scan: null };
+  if (!db.pc?.scan) return out;
+  const { scan } = db.pc;
+  const { tracked, untracked, unknown } = identifySoftware(scan);
+  const items = enriched();
+  const known = new Set(); // une faille commune à deux logiciels ne compte qu'une fois
+  const software = tracked.map((t) => {
+    const open = items.filter((i) => i.open && i.assets.some((x) => x.id === t.id)).sort((x, y) => y.priority - x.priority);
+    const { ids = [], ...check } = db.pc.checks[t.id] ?? {};
+    if (open.length) for (const id of ids) known.add(id);
+    return {
+      id: t.id, label: t.label, version: t.shown, os: Boolean(t.os), ...check,
+      open: open.length, exploited: open.filter((i) => i.exploited).length, worst: open[0] ? { id: open[0].id, tier: open[0].tier, priority: open[0].priority } : null,
+      tiers: Object.fromEntries(Object.keys(TIER_RANK).map((k) => [k, open.filter((i) => i.tier === k).length])),
+    };
+  }).sort((x, y) => (y.worst?.priority ?? -1) - (x.worst?.priority ?? -1) || x.label.localeCompare(y.label));
+  const win = tracked.find((t) => t.os);
+  return {
+    ...out, software, cves: known.size, exploited: items.filter((i) => i.open && i.exploited && i.assets.some(isPc)).length, untracked, unknown, indicators: pcIndicators(scan),
+    scan: { scanned_at: scan.scanned_at, host: scan.host, os: win ? `${win.label}, version ${scan.os.build}.${scan.os.ubr}` : `Windows, version ${scan.os.build}.${scan.os.ubr}` },
+    weather: dashboardFor(items, db.assets, new URLSearchParams()).perimeters.find((p) => p.perimeter === PC_PERIMETER) ?? null,
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Sauvegarde                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -2737,7 +3359,8 @@ function restore(data) {
     && Object.entries(data.tracking).every(([id, t]) => isObj(data.cves[id]) && data.cves[id].id === id && STATUS_KEYS.has(t.status) && !Number.isNaN(Date.parse(t.detected_at)));
   if (!ok) throw new HttpError(400, "Ce fichier n'est pas une sauvegarde Veille CVE valide");
   const previous = db;
-  db = { ...data, settings: { ...defaultSettings(), ...data.settings } };
+  const scan = data.pc?.scan ? normalizeScan(data.pc.scan) : null;
+  db = { ...data, pc: scan ? { auto: Boolean(data.pc.auto), checks: data.pc.checks ?? {}, known: data.pc.known ?? {}, scan } : null, settings: { ...defaultSettings(), ...data.settings } };
   try { enriched(); save(); } catch (err) { db = previous; throw err; }
   return { restored: Object.keys(db.tracking).length };
 }
@@ -2758,7 +3381,7 @@ route('GET', '/api/meta', () => {
   const last = {};
   for (const r of db.runs) if (r.status === 'success') last[r.source] = r.finished_at;
   return buildMeta(enriched(), sortedAssets(), {
-    mode: 'local', sla_days: db.settings.sla_days, demo: db.settings.demo, sources: Object.entries(last).map(([source, last_success]) => ({ source, last_success })),
+    mode: 'local', auto_sync: db.settings.auto_sync, sync_running: Boolean(running), sla_days: db.settings.sla_days, demo: db.settings.demo, sources: Object.entries(last).map(([source, last_success]) => ({ source, last_success })),
   });
 });
 route('GET', '/api/dashboard', ({ sp }) => dashboardFor(enriched(), db.assets, sp));
@@ -2781,6 +3404,31 @@ route('PATCH', '/api/cves/:id', async ({ params, body }) => {
   await evaluateRules();
   save();
   return cveDetail(params.id);
+});
+route('GET', '/api/pc', () => pcState());
+const pcIdle = () => { if (pcRun) throw new HttpError(409, 'Une analyse est déjà en cours'); };
+route('POST', '/api/pc/scan', async ({ body }) => {
+  pcIdle();
+  if (!await agent('status')) throw new HttpError(503, "Ouvrez l'application avec Lancer-Veille-CVE.cmd pour analyser ce PC.");
+  pcIdle();
+  db.pc = { checks: {}, known: {}, scan: null, ...db.pc, auto: true }; // l'accord donné vaut pour les analyses quotidiennes
+  save();
+  runPc({ force: Boolean(body.force) });
+  return { started: true };
+});
+route('POST', '/api/pc/import', ({ body }) => {
+  pcIdle();
+  const scan = normalizeScan(body);
+  if (!scan) throw new HttpError(400, "Ce fichier n'est pas une analyse de PC produite par Veille CVE");
+  runPc({ scan });
+  return { started: true };
+});
+route('PUT', '/api/pc', async ({ body }) => {
+  if (typeof body.auto === 'boolean' && db.pc) { db.pc.auto = body.auto; save(); }
+  if (typeof body.autostart === 'boolean' && !await agent(`autostart/${body.autostart ? 'on' : 'off'}`, 'POST')) {
+    throw new HttpError(503, "Windows a refusé de modifier le démarrage automatique.");
+  }
+  return pcState();
 });
 route('POST', '/api/assets/import', ({ body }) => importAssets(body));
 
@@ -2844,7 +3492,7 @@ route('GET', '/api/sources', () => ({
   sla_days: db.settings.sla_days,
 }));
 route('POST', '/api/sync', ({ body }) => {
-  if (running) throw new HttpError(409, 'Une synchronisation est déjà en cours');
+  if (running || pcRun) throw new HttpError(409, 'Une mise à jour est déjà en cours');
   const sources = (body.sources ?? Object.keys(SOURCES)).filter((s) => s in SOURCES);
   runSync(sources).catch((e) => console.error('[sync]', e));
   return { started: true, sources };
@@ -2860,7 +3508,7 @@ route('PUT', '/api/settings', ({ body }) => {
   return db.settings;
 });
 route('GET', '/api/backup', () => db);
-const idle = () => { if (running) throw new HttpError(409, 'Attendez la fin de la synchronisation en cours'); };
+const idle = () => { if (running || pcRun) throw new HttpError(409, 'Attendez la fin de la mise à jour en cours'); };
 route('POST', '/api/restore', ({ body }) => { idle(); return restore(body); });
 route('POST', '/api/reset', async ({ body }) => {
   idle();
@@ -2888,15 +3536,27 @@ async function start() {
       db = null;
     }
   }
-  if (!db) await seed();
+  if (!db) {
+    await seed();
+    if (await agent('status')) { clearDemo(); save(); } // lancé pour ce PC : pas de données fictives
+  }
+  if (db.settings.defaults !== 2) Object.assign(db.settings, { auto_sync: true, defaults: 2 }); // mise à jour automatique activée par défaut
   for (const r of db.runs) if (r.status === 'running') Object.assign(r, { status: 'error', error: 'Page fermée pendant la synchronisation', finished_at: nowIso() });
-  const tick = () => {
-    if (!db.settings.auto_sync || running) return;
-    const last = Math.max(0, ...db.runs.map((r) => Date.parse(r.started_at)));
-    if (Date.now() - last > 2 * 3600000) runSync(Object.keys(SOURCES)).catch((e) => console.error('[sync]', e));
+  // Plusieurs fenêtres ouvertes : une seule travaille en arrière-plan, les autres relisent ses résultats
+  let leader = !globalThis.navigator?.locks;
+  globalThis.navigator?.locks?.request('veille-cve', () => { leader = true; return new Promise(() => {}); }).catch(() => { leader = true; });
+  globalThis.addEventListener?.('storage', (e) => {
+    if (e.key === KEY && e.newValue && !running && !pcRun) { try { db = JSON.parse(e.newValue); } catch { /* écriture incomplète : ignorée */ } }
+  });
+  const tick = async () => {
+    if (!leader || running || pcRun) return;
+    const last = Math.max(0, ...db.runs.filter((r) => r.source !== 'epss').map((r) => Date.parse(r.started_at)));
+    if (db.settings.auto_sync && Date.now() - last > 2 * 3600000) { await runSync(Object.keys(SOURCES)); return; }
+    if (db.pc?.auto && Date.now() - Date.parse(db.pc.scan?.scanned_at ?? 0) > 24 * 3600000 && await agent('status') && !running && !pcRun) await runPc();
   };
-  setTimeout(tick, 5000);
-  setInterval(tick, 60000);
+  const safeTick = () => tick().catch((e) => console.error('[auto]', e));
+  setTimeout(safeTick, 3000);
+  setInterval(safeTick, 60000);
 }
 
 const ready = start();
@@ -3146,11 +3806,244 @@ function weatherIcon(level) {
 
 return { esc, showTip, hideTip, lineChart, stackedColumns, hbars, weatherIcon };
 })();
+// ---- public/js/pc.js
+__m["public/js/pc.js"] = (() => {
+/* Vue « Mon PC » : lancement de l'analyse, indicateurs de protection, logiciels vulnérables, automatisation. */
+const { TIERS } = __m["src/shared/scoring.js"];
+const { esc } = __m["public/js/charts.js"];
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const STATUS = {
+  ok: ['Conforme', 'M5 12.5l4.5 4.5L19 7.5'],
+  warn: ['À améliorer', 'M12 6v8M12 18v.01'],
+  bad: ['À corriger', 'M7 7l10 10M17 7L7 17'],
+  unknown: ['Non vérifiable', 'M9 9a3 3 0 1 1 4 2.8c-.7.4-1 1-1 1.7M12 17.5v.01'],
+};
+const statusIcon = (s) => `<span class="st ${s}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STATUS[s][1]}"/></svg><span class="sr-only">${STATUS[s][0]} : </span></span>`;
+const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
+const PRIVACY = "L'analyse lit la liste des logiciels et les réglages de sécurité, sans rien modifier. Pour trouver les failles, seuls le nom et la version des logiciels reconnus sont demandés à NVD, la base publique américaine. Le nom du PC, votre compte et vos fichiers ne sont jamais envoyés.";
+
+let ctx = null; // { api, toast, openAsset, refreshAll }
+let last = null;
+let timer;
+
+/** Cadran de 0 à 100, comme un baromètre. */
+function gauge(score, label) {
+  const R = 52;
+  const len = Math.PI * R;
+  const angle = -90 + (score ?? 0) * 1.8;
+  return `<svg class="gauge" viewBox="0 0 128 78" role="img" aria-label="${esc(label)}">
+    <path class="g-track" d="M12 66a52 52 0 0 1 104 0"/>
+    ${score ? `<path class="g-fill" d="M12 66a52 52 0 0 1 104 0" stroke-dasharray="${(len * score) / 100} ${len + 10}"/>` : ''}
+    <g transform="rotate(${angle} 64 66)"><path class="g-needle" d="M61.5 66L64 26l2.5 40z"/></g><circle class="g-hub" cx="64" cy="66" r="5"/>
+  </svg>`;
+}
+
+const verdict = (score) => (score >= 90 ? 'Bien protégé' : score >= 70 ? 'Protection correcte, à compléter' : score >= 50 ? 'Protection insuffisante' : 'Peu protégé');
+
+function progressHtml(run) {
+  if (!run) return '';
+  const nvd = run.phase === 'nvd' && run.total;
+  const pct = run.phase === 'scan' ? 8 : run.phase === 'epss' ? 97 : nvd ? 10 + (run.done / run.total) * 85 : 10;
+  const text = run.phase === 'scan' ? 'Lecture des logiciels et des réglages de Windows (une minute environ)'
+    : run.phase === 'epss' ? 'Calcul des priorités'
+      : nvd ? `Recherche des failles connues : ${run.current ?? ''} (${Math.min(run.done + 1, run.total)} sur ${run.total})` : 'Recherche des failles connues';
+  return `<section class="card pc-progress" role="status">
+    <p><strong>${esc(text)}</strong></p>
+    <div class="bar" role="progressbar" aria-label="Avancement de l'analyse" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><span style="width:${pct}%"></span></div>
+    <p class="muted">Vous pouvez continuer à utiliser l'application. NVD limite le rythme des questions : comptez environ 15 secondes par logiciel.</p></section>`;
+}
+
+function emptyHtml(s) {
+  if (s.run) return '';
+  const demo = s.demo ? '<p class="muted">Les équipements fictifs de la démonstration seront retirés ; ce que vous avez ajouté est conservé.</p>' : '';
+  if (s.agent) {
+    return `<section class="card pc-start">
+      <h2>Trouvez les logiciels vulnérables de ce PC</h2>
+      <p>${PRIVACY}</p>
+      <p>L'analyse est ensuite refaite automatiquement une fois par jour, quand l'application est ouverte.</p>${demo}
+      <button class="btn primary" type="button" data-act="scan">Analyser ce PC</button></section>`;
+  }
+  return `<section class="card pc-start">
+    <h2>Ouvrez l'application avec le lanceur pour analyser ce PC</h2>
+    <p>Une page web ne peut pas lire les logiciels installés. Le lanceur fourni avec l'application le fait pour elle, sans installation ni droits administrateur.</p>
+    <ol>
+      <li>Téléchargez le <a href="https://github.com/denisdalmat-coder/veille-cve/archive/refs/heads/main.zip">dossier complet (ZIP)</a> et extrayez-le.</li>
+      <li>Double-cliquez sur <strong>Lancer-Veille-CVE.cmd</strong>. Si Windows affiche un avertissement, c'est parce que le fichier vient d'Internet et n'est pas signé.</li>
+      <li>L'application s'ouvre : revenez sur cette page et lancez l'analyse.</li>
+    </ol>
+    <p>${PRIVACY}</p>${demo}
+    <p class="muted">Vous avez déjà le relevé d'un PC ? <button class="link" type="button" data-act="import">Importer un fichier d'analyse</button></p></section>`;
+}
+
+function todoHtml(s) {
+  const apps = s.software.filter((a) => a.open).map((a) => ({
+    status: a.exploited || a.worst.tier === 'critical' ? 'bad' : 'warn',
+    rank: a.worst.priority + (a.exploited ? 100 : 0),
+    title: a.os ? 'Installer les mises à jour Windows' : `Mettre à jour ${a.label} ${a.version}`,
+    text: `${a.fix ? `Version ${a.fix} ou plus récente. ` : 'NVD ne précise pas de version corrigée : prenez la dernière version de l\'éditeur. '}${plural(a.total > a.open ? a.total : a.open, 'faille connue', 'failles connues')}${a.exploited ? `, dont ${a.exploited} déjà utilisée${a.exploited > 1 ? 's' : ''} par des attaquants` : ''}.`,
+    act: `<button class="btn small" type="button" data-asset="${esc(a.id)}">Voir les failles</button>`,
+  }));
+  const checks = s.indicators.items.filter((i) => i.status === 'bad' || i.status === 'warn').map((i) => ({
+    status: i.status, rank: i.status === 'bad' ? 60 + i.weight : i.weight, title: i.label, text: `${i.detail}. ${i.advice ?? ''}`, act: '',
+  }));
+  const list = [...apps, ...checks].sort((a, b) => b.rank - a.rank);
+  if (!list.length) return `<section class="card"><header class="card-head"><h2>À faire</h2></header><p>Rien à corriger parmi ce qui a pu être vérifié.</p></section>`;
+  return `<section class="card"><header class="card-head"><h2>À faire</h2><p class="muted">Du plus urgent au moins urgent</p></header>
+    <ul class="todo">${list.map((t) => `<li>${statusIcon(t.status)}<div><strong>${esc(t.title)}</strong><p>${esc(t.text)}</p></div>${t.act}</li>`).join('')}</ul></section>`;
+}
+
+function softwareState(a) {
+  if (a.error) return `${statusIcon('unknown')}<span>Vérification impossible<span class="cell-sub">${esc(a.error)}. Nouvel essai à la prochaine analyse.</span></span>`;
+  if (!a.at) return '<span class="muted">En attente de vérification</span>';
+  if (a.open) {
+    const parts = TIERS.filter((t) => a.tiers[t.key]).map((t) => `<span class="tier-count"><i class="dot ${t.key}"></i>${a.tiers[t.key]} ${esc(t.label.toLowerCase())}${a.tiers[t.key] > 1 ? 's' : ''}</span>`).join('');
+    return `<span class="tier-counts">${parts}</span>${a.total > a.open ? `<span class="cell-sub">${a.total} au total, les plus graves sont suivies</span>` : ''}`;
+  }
+  if (a.known === false) return `${statusIcon('unknown')}<span>Pas encore répertorié par NVD<span class="cell-sub">L'absence de faille ne peut pas être confirmée</span></span>`;
+  return a.total ? `${statusIcon('ok')}<span>Failles traitées</span>` : `${statusIcon('ok')}<span>Aucune faille connue pour cette version</span>`;
+}
+
+function resultHtml(s) {
+  const ind = s.indicators;
+  const vulnerable = s.software.filter((a) => a.open);
+  const { exploited } = s;
+  const checked = s.software.filter((a) => a.at && !a.error && a.known !== false).length;
+  const toggle = (name, on, title, text, disabled = false) => `<label class="toggle-row"><span class="switch"><input type="checkbox" data-toggle="${name}" ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span></span></span><span><strong>${title}</strong><span class="cell-sub">${text}</span></span></label>`;
+  return `
+    <div class="pc-summary">
+      <section class="card pc-score">
+        ${gauge(ind.score, `Score de protection ${ind.score} sur 100`)}
+        <div><h2>Protection de Windows</h2><p class="big">${ind.score ?? '?'}<small> / 100</small></p><p>${ind.score == null ? 'Réglages non vérifiables' : verdict(ind.score)}</p>
+          <p class="muted">${plural(ind.ok, 'réglage conforme', 'réglages conformes')}, ${ind.warn + ind.bad} à revoir${ind.unknown ? `, ${plural(ind.unknown, 'non vérifiable', 'non vérifiables')}` : ''}</p></div>
+      </section>
+      <section class="card pc-vulns">
+        <h2>Failles des logiciels</h2>
+        <dl>
+          <div><dt>Logiciels à mettre à jour</dt><dd>${vulnerable.length}<small> sur ${checked} vérifiés</small></dd></div>
+          <div><dt>Failles connues</dt><dd>${s.cves}</dd></div>
+          <div class="${exploited ? 'hot' : ''}"><dt>Déjà exploitées</dt><dd>${exploited}</dd></div>
+        </dl>
+      </section>
+    </div>
+    ${todoHtml(s)}
+    <div class="pc-cols">
+      <section class="card">
+        <header class="card-head"><h2>Logiciels vérifiés</h2></header>
+        <div class="table-wrap"><table class="data-table pc-table"><thead><tr><th>Logiciel</th><th>Résultat</th><th>Corrigé en</th></tr></thead><tbody>
+          ${s.software.map((a) => `<tr ${a.open ? `class="clickable" data-asset="${esc(a.id)}" tabindex="0"` : ''}><td><strong>${esc(a.label)}</strong><span class="cell-sub">${esc(a.version)}</span></td><td><div class="soft-state">${softwareState(a)}</div></td><td>${a.open ? esc(a.fix ?? 'Non précisé') : ''}</td></tr>`).join('')}
+        </tbody></table></div>
+        ${s.software.some((a) => a.vague) ? `<p class="note">${plural(s.software.reduce((n, a) => n + (a.vague ?? 0), 0), 'faille ancienne écartée', 'failles anciennes écartées')} (${s.software.filter((a) => a.vague).map((a) => `${esc(a.label)} ${a.vague}`).join(', ')}) : publiées il y a plus de deux ans, sans version précisée par NVD.</p>` : ''}
+        ${s.untracked.map((u) => `<p class="note"><strong>${esc(u.label)} ${esc(u.version ?? '')}</strong> ${esc(u.reason)}</p>`).join('')}
+        ${s.unknown.length ? `<details class="more"><summary>${plural(s.unknown.length, 'logiciel non reconnu', 'logiciels non reconnus')}</summary>
+          <p class="muted">Ils n'ont pas été comparés à NVD : leur sécurité n'est pas évaluée ici.</p>
+          <ul>${s.unknown.map((u) => `<li>${esc(u.name)} <span class="muted">${esc(u.version ?? '')}</span></li>`).join('')}</ul></details>` : ''}
+      </section>
+      <div class="pc-side">
+        <section class="card">
+          <header class="card-head"><h2>Réglages de protection</h2></header>
+          <ul class="checks-list">${ind.items.map((i) => `<li>${statusIcon(i.status)}<div><strong>${esc(i.label)}</strong><span class="cell-sub">${esc(i.detail)}</span>
+            ${i.list.length ? `<details class="more"><summary>Détail</summary><ul>${i.list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}</div></li>`).join('')}</ul>
+        </section>
+        <section class="card">
+          <header class="card-head"><h2>Automatisation</h2><p class="muted">Tout s'arrête quand l'application est fermée</p></header>
+          ${toggle('auto', s.auto && s.agent, 'Analyser ce PC chaque jour', s.agent ? 'Les failles corrigées sont clôturées toutes seules' : 'Ouvrez l\'application avec le lanceur pour l\'activer', !s.agent)}
+          ${toggle('sync', s.settings.auto_sync, 'Chercher les nouvelles failles toutes les 2 h', 'Sources NVD, CISA et FIRST')}
+          ${toggle('desktop', s.settings.desktop, 'M\'avertir sur le bureau', 'Notification à chaque alerte immédiate')}
+          ${toggle('autostart', s.agent?.autostart, 'Ouvrir avec Windows', 'Ajoute un raccourci dans votre dossier Démarrage', !s.agent)}
+        </section>
+      </div>
+    </div>`;
+}
+
+function render(s) {
+  last = s;
+  $('#pc-sub').textContent = s.scan ? `${s.scan.host}, ${s.scan.os}. Analysé le ${new Date(s.scan.scanned_at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}.` : 'Failles des logiciels installés et réglages de protection de Windows';
+  $('#pc-actions').innerHTML = s.scan && !s.run ? `<button class="btn" type="button" data-act="import">Importer une analyse</button>
+    ${s.agent ? '<button class="btn primary" type="button" data-act="scan">Relancer l\'analyse</button>' : ''}` : '';
+  const error = s.error ? `<p class="card pc-error" role="alert"><strong>L'analyse n'a pas abouti.</strong> ${esc(s.error)}</p>` : '';
+  const body = $('#pc-body');
+  const opened = new Set([...body.querySelectorAll('details[open] > summary')].map((d) => d.textContent));
+  body.innerHTML = error + progressHtml(s.run) + (s.scan ? resultHtml(s) : emptyHtml(s));
+  for (const d of body.querySelectorAll('details > summary')) if (opened.has(d.textContent)) d.parentElement.open = true;
+}
+
+async function loadPc() {
+  clearTimeout(timer);
+  try {
+    const wasRunning = Boolean(last?.run);
+    const [s, sources] = await Promise.all([ctx.api('/api/pc'), ctx.api('/api/sources')]);
+    s.settings = sources;
+    const visible = !$('#view-pc').hidden;
+    const busy = $('#pc-body').contains(document.activeElement) && s.run && last?.run?.done === s.run.done && last?.run?.phase === s.run.phase;
+    if (visible && !busy) render(s); else last = { ...s };
+    if (s.run) timer = setTimeout(loadPc, 2000);
+    else if (wasRunning) { if (!s.error) ctx.toast('Analyse terminée.'); ctx.refreshAll(); }
+  } catch (err) { ctx.toast(`Analyse du PC indisponible : ${err.message}`); }
+}
+
+/** Résumé affiché sur l'accueil. */
+async function pcStrip() {
+  const el = $('#pc-strip');
+  const s = await ctx.api('/api/pc').catch(() => null);
+  el.hidden = !s;
+  if (!s) return;
+  if (!s.scan) {
+    el.innerHTML = `<div><h2>Ce PC n'a pas encore été analysé</h2><p>${s.run ? 'Analyse en cours.' : 'Vérifiez ses logiciels et ses réglages de protection en quelques minutes.'}</p></div><a class="btn" href="#v=pc">${s.run ? 'Voir l\'avancement' : 'Analyser ce PC'}</a>`;
+    return;
+  }
+  const n = s.software.filter((a) => a.open).length;
+  const hot = s.software.reduce((t, a) => t + a.exploited, 0);
+  el.innerHTML = `${gauge(s.indicators.score, `Score de protection ${s.indicators.score} sur 100`)}
+    <div><h2>Ce PC : protection ${s.indicators.score ?? '?'} sur 100</h2><p>${n ? `${plural(n, 'logiciel')} à mettre à jour${hot ? `, ${plural(hot, 'faille déjà exploitée', 'failles déjà exploitées')}` : ''}` : 'Aucune faille connue dans les logiciels vérifiés'}</p></div>
+    <a class="btn" href="#v=pc">Ouvrir Mon PC</a>`;
+}
+
+function bindPc(deps) {
+  ctx = deps;
+  const run = async (fn) => { try { await fn(); } catch (err) { ctx.toast(err.message); } loadPc(); };
+  const view = $('#view-pc');
+  view.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'scan') run(() => ctx.api('/api/pc/scan', { method: 'POST', body: { force: true } }));
+    if (act === 'import') $('#pc-file').click();
+    const asset = e.target.closest('[data-asset]')?.dataset.asset;
+    if (asset) ctx.openAsset(asset);
+  });
+  view.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-asset]')) ctx.openAsset(e.target.dataset.asset); });
+  view.addEventListener('change', (e) => {
+    const name = e.target.dataset.toggle;
+    const on = e.target.checked;
+    if (name === 'auto' || name === 'autostart') run(() => ctx.api('/api/pc', { method: 'PUT', body: { [name]: on } }));
+    if (name === 'sync') run(() => ctx.api('/api/settings', { method: 'PUT', body: { auto_sync: on } }));
+    if (name === 'desktop') {
+      run(async () => {
+        if (on && await globalThis.Notification?.requestPermission?.() !== 'granted') throw new Error('Le navigateur a refusé les notifications du bureau.');
+        await ctx.api('/api/settings', { method: 'PUT', body: { desktop: on } });
+      });
+    }
+  });
+  $('#pc-file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    run(async () => {
+      let data;
+      try { data = JSON.parse((await file.text()).replace(/^﻿/, '')); } catch { throw new Error('Fichier illisible : JSON attendu.'); }
+      await ctx.api('/api/pc/import', { method: 'POST', body: data });
+    });
+  });
+}
+
+return { loadPc, pcStrip, bindPc };
+})();
 // ---- public/js/app.js
 __m["public/js/app.js"] = (() => {
 const { CRITICALITY, EXPOSURES, OPEN_STATUSES, SSVC_DECISIONS, SSVC_LABEL, STATUSES, STATUS_LABEL, TIERS, TIER_LABEL, WEATHER_LEVELS, WEIGHTS } = __m["src/shared/scoring.js"];
 const { ASSET_CSV_EXAMPLE } = __m["src/shared/model.js"];
 const { esc, hbars, hideTip, lineChart, stackedColumns, weatherIcon } = __m["public/js/charts.js"];
+const { bindPc, loadPc, pcStrip } = __m["public/js/pc.js"];
 
 /* =====================================================================
    État, utilitaires
@@ -3271,22 +4164,24 @@ function readHash() {
     f[k] = ARRAY_FILTERS.has(k) ? p.get(k).split(',').filter(Boolean) : p.get(k);
   }
   const [sort, dir] = (p.get('sort') || 'priority:desc').split(':');
-  return { view: p.get('v') || 'dashboard', cve: p.get('cve'), filters: f, sort, dir };
+  const filtered = Object.entries(f).some(([k, v]) => k !== 'perimeter' && v.length);
+  return { view: p.get('v') || (filtered ? 'list' : 'dashboard'), cve: p.get('cve'), filters: f, sort, dir };
 }
 
 /* =====================================================================
    Navigation
    ===================================================================== */
 function showView(view) {
-  state.view = ['dashboard', 'alerts', 'sources', 'method'].includes(view) ? view : 'dashboard';
+  state.view = ['dashboard', 'pc', 'list', 'alerts', 'sources', 'method'].includes(view) && (view !== 'pc' || globalThis.VEILLE_BACKEND) ? view : 'dashboard';
   $$('.view').forEach((v) => { v.hidden = v.id !== `view-${state.view}`; });
-  $$('.tabs a').forEach((a) => {
+  $$('.nav a').forEach((a) => {
     if (a.dataset.view === state.view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   window.scrollTo({ top: 0 });
   if (state.view === 'alerts') loadAlerts();
   if (state.view === 'sources') loadSources();
+  if (state.view === 'pc') loadPc();
   if (state.view === 'dashboard' && state.dashboard) renderCharts(state.dashboard);
   writeHash();
 }
@@ -3296,7 +4191,7 @@ function showView(view) {
    ===================================================================== */
 function buildFilterControls() {
   const m = state.meta;
-  $('#f-tier').innerHTML = '<legend>Niveau</legend>' + TIERS.map((t) =>
+  $('#f-tier').innerHTML = '<legend class="sr-only">Niveau</legend>' + TIERS.map((t) =>
     `<label class="chip"><input type="checkbox" name="tier" value="${t.key}"><i class="dot ${t.key}"></i>${esc(t.label)}</label>`).join('');
   $('#f-status .dropdown-panel').innerHTML = `
     <div class="quick"><button type="button" class="btn small" data-quick="open">Ouvertes</button><button type="button" class="btn small" data-quick="all">Toutes</button></div>
@@ -3338,7 +4233,7 @@ function syncFormFromState() {
   const active = Object.entries(f).filter(([k, v]) => (Array.isArray(v) ? v.length : v !== '' && v != null)).length;
   $('#reset-filters').hidden = active === 0;
   $('#filter-count').textContent = active;
-  const advancedActive = ['vendor', 'product', 'perimeter', 'asset', 'exposure', 'ssvc', 'cvss_min', 'cvss_max', 'epss_min', 'published_from', 'published_to', 'detected_from', 'detected_to', 'overdue'].some((k) => f[k] !== '');
+  const advancedActive = ['detected_within', 'vendor', 'product', 'perimeter', 'asset', 'exposure', 'ssvc', 'cvss_min', 'cvss_max', 'epss_min', 'published_from', 'published_to', 'detected_from', 'detected_to', 'overdue'].some((k) => f[k] !== '');
   if (advancedActive) { $('#filters-advanced').hidden = false; $('#toggle-advanced').setAttribute('aria-expanded', 'true'); }
 }
 
@@ -3361,7 +4256,7 @@ function setFilters(patch, { scroll = false } = {}) {
   syncFormFromState();
   writeHash();
   refresh();
-  if (scroll) $('.table-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (scroll && state.view !== 'list') showView('list');
 }
 
 function bindFilters() {
@@ -3396,10 +4291,12 @@ function bindFilters() {
 /* =====================================================================
    Chargement des données du tableau de bord
    ===================================================================== */
+/** L'accueil ne suit que le périmètre ; les autres filtres ne concernent que la liste. */
+const scopeParams = () => new URLSearchParams(state.filters.perimeter ? { perimeter: state.filters.perimeter } : {});
 let refreshSeq = 0;
 async function refresh() {
   const seq = ++refreshSeq;
-  const dashParams = filtersToParams(state.filters, { skipStatus: true });
+  const dashParams = scopeParams();
   const listParams = filtersToParams(state.filters);
   listParams.set('sort', state.sort);
   listParams.set('dir', state.dir);
@@ -3418,11 +4315,10 @@ async function refresh() {
     exportParams.set('sort', state.sort);
     exportParams.set('dir', state.dir);
     $('#export-csv').href = `/api/cves/export.csv?${exportParams}`;
-    const scoped = [...dashParams.keys()].length > 0;
-    $('#scope-note').hidden = !(scoped || state.filters.status.length);
-    $('#scope-note').textContent = scoped
-      ? 'Météo, indicateurs et graphiques calculés sur le périmètre filtré (le filtre de statut ne s\'applique qu\'à la liste).'
-      : 'Le filtre de statut ne s\'applique qu\'à la liste : la météo et les indicateurs portent sur tout le cycle de vie.';
+    const scope = state.filters.perimeter;
+    $('#scope-note').textContent = scope ? `Périmètre affiché : ${scope}` : new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    $('#scope-clear').hidden = !scope;
+    if (state.meta.mode === 'local') pcStrip();
   } catch (err) {
     toast(`Chargement impossible : ${err.message}`);
   }
@@ -3434,77 +4330,63 @@ async function refresh() {
 function renderWeather(w) {
   const lvl = LEVEL_BY_KEY[w.level];
   const el = $('#weather');
-  el.className = `card weather ${w.level}`;
+  el.className = `sky ${w.level}`;
   const delta = w.previous_7d == null ? null : w.index - w.previous_7d;
-  const deltaHtml = delta == null ? '' : delta === 0
-    ? '<span class="delta flat">= stable vs J-7</span>'
-    : `<span class="delta ${delta > 0 ? 'bad' : 'good'}">${delta > 0 ? '▲' : '▼'} ${delta > 0 ? '+' : ''}${delta} pts vs J-7</span>`;
-  const pos = Math.min(100, Math.max(0, w.index));
+  const deltaText = delta == null ? '' : delta === 0 ? 'Stable depuis 7 jours' : `${delta > 0 ? 'En hausse' : 'En baisse'} de ${Math.abs(delta)} point${Math.abs(delta) > 1 ? 's' : ''} en 7 jours`;
   el.innerHTML = `
     ${weatherIcon(w.level)}
-    <div>
-      <div class="weather-kicker">Météo des menaces · ${esc(lvl.short)}</div>
-      <div class="weather-level">${esc(lvl.label)}</div>
-    </div>
-    <div class="weather-index">
-      <span class="hero">${w.index}</span><span class="hero-unit">/ 100</span>
-      ${deltaHtml}
-    </div>
-    <p class="weather-advice">${esc(lvl.advice)}</p>
-    ${w.capped ? `<p class="weather-capped">${esc(w.capped)}</p>` : ''}
+    <h2>${esc(lvl.label)}</h2>
+    <p class="sky-advice">${esc(lvl.advice)}</p>
+    <p class="sky-index"><strong>${w.index}</strong> sur 100<span>${esc(deltaText)}</span></p>
     <div class="scale" aria-hidden="true">
       <div class="scale-bar"><span class="calm"></span><span class="moderate"></span><span class="alert"></span><span class="storm"></span>
-        <i class="scale-marker" style="left:${pos}%"></i></div>
+        <i class="scale-marker" style="left:${Math.min(100, Math.max(0, w.index))}%"></i></div>
       <div class="scale-labels"><span>Calme</span><span>Modérée</span><span>Alerte forte</span><span>Tempête</span></div>
     </div>
-    <div class="contributors">
-      <h3>Principaux contributeurs</h3>
-      ${w.contributors.length ? `<ol>${w.contributors.map((c) => `
-        <li><button type="button" data-cve="${esc(c.id)}">
-          ${tierBadge(c.tier, c.priority)}
-          <span class="c-title"><span class="cve-id">${esc(c.id)}</span> · ${esc(c.title)}</span>
-          <span class="c-share">${Math.round(c.share * 100)} %</span>
-          <span class="meter" title="Part de la pression météo"><span style="width:${Math.round(c.share * 100)}%"></span></span>
-        </button></li>`).join('')}</ol>` : '<p class="muted">Aucune vulnérabilité ouverte dans ce périmètre.</p>'}
-      <p class="muted"><a href="#v=method">Comment l'indice est-il calculé ?</a></p>
-    </div>`;
-  $$('[data-cve]', el).forEach((b) => b.addEventListener('click', () => openDetail(b.dataset.cve)));
+    ${w.capped ? `<p class="sky-note">${esc(w.capped)}</p>` : ''}
+    <p class="sky-note"><a href="#v=method">Comprendre l'indice</a></p>`;
+  const list = $('#contributors');
+  list.innerHTML = w.contributors.length ? `<ol class="contributors">${w.contributors.map((c) => `
+    <li><button type="button" data-cve="${esc(c.id)}">
+      ${tierBadge(c.tier, c.priority)}
+      <span class="c-title"><strong>${esc(c.title)}</strong><span class="cell-sub">${esc(c.id)}${c.exploited ? ', déjà exploitée' : ''}</span></span>
+      <span class="c-share" title="Part dans l'indice">${Math.round(c.share * 100)} %</span>
+    </button></li>`).join('')}</ol>` : '<p class="muted">Aucune faille ouverte ici.</p>';
+  $$('[data-cve]', list).forEach((b) => b.addEventListener('click', () => openDetail(b.dataset.cve)));
 }
 
-function kpiTile({ label, value, unit = '', sub = '', onClick, dot }) {
-  const id = `kpi-${Math.random().toString(36).slice(2, 8)}`;
-  return { id, html: `<div class="card kpi${onClick ? ' clickable' : ''}" id="${id}" ${onClick ? 'role="button" tabindex="0"' : ''}>
-    <div class="kpi-label">${dot ? `<i class="dot ${dot}"></i>` : ''}${esc(label)}</div>
-    <div class="kpi-value">${value}${unit ? `<small>${unit}</small>` : ''}</div>
-    <div class="kpi-sub">${sub}</div></div>`, onClick };
+function kpiTile({ label, value, unit = '', sub = '', onClick, dot }, i) {
+  const tag = onClick ? 'button' : 'div';
+  return `<${tag} class="kpi" ${onClick ? `type="button" data-kpi="${i}"` : ''}>
+    <span class="kpi-label">${dot ? `<i class="dot ${dot}"></i>` : ''}${esc(label)}</span>
+    <span class="kpi-value">${value}${unit ? `<small>${unit}</small>` : ''}</span>
+    <span class="kpi-sub">${sub}</span></${tag}>`;
 }
 
 function deltaText(cur, prev, label) {
   if (prev == null) return '';
   const d = cur - prev;
-  if (d === 0) return `<span class="delta flat">= ${label}</span>`;
-  return `<span class="delta ${d > 0 ? 'bad' : 'good'}">${d > 0 ? '▲ +' : '▼ '}${d} ${label}</span>`;
+  if (d === 0) return `Stable ${label}`;
+  return `${d > 0 ? '+' : '−'}${Math.abs(d)} ${label}`;
 }
 
 function renderKpis(k) {
   const open = { status: [...OPEN_STATUSES] };
   const mttr = k.mttr_days == null ? '—' : nf1.format(k.mttr_days);
   const crit = k.mttr_by_tier?.critical;
+  // Chaque chiffre ouvre la liste correspondante, en gardant le périmètre affiché
+  const go = (patch) => () => setFilters({ ...structuredClone(DEFAULT_FILTERS), perimeter: state.filters.perimeter, ...patch }, { scroll: true });
   const tiles = [
-    kpiTile({ label: 'Critiques ouvertes', dot: 'critical', value: k.open_critical, sub: `${k.open_high} élevée(s) · ${k.open_total} ouverte(s) au total`, onClick: () => setFilters({ ...open, tier: ['critical'] }, { scroll: true }) }),
-    kpiTile({ label: 'Exploitées activement', value: k.exploited_open, sub: `dont ${k.kev_open} au catalogue CISA KEV`, onClick: () => setFilters({ ...open, exploited: 'yes' }, { scroll: true }) }),
-    kpiTile({ label: 'Hors SLA', value: k.overdue, sub: `${k.mitigated} mitigée(s) en risque résiduel`, onClick: () => setFilters({ ...open, overdue: 'yes' }, { scroll: true }) }),
-    kpiTile({ label: 'Nouvelles · 7 jours', value: k.new_7d, sub: deltaText(k.new_7d, k.new_prev_7d, 'vs 7 j précédents'), onClick: () => setFilters({ detected_within: '7' }, { scroll: true }) }),
-    kpiTile({ label: 'Nouvelles · 30 jours', value: k.new_30d, sub: deltaText(k.new_30d, k.new_prev_30d, 'vs 30 j précédents'), onClick: () => setFilters({ detected_within: '30' }, { scroll: true }) }),
-    kpiTile({ label: 'MTTR · 90 jours', value: mttr, unit: k.mttr_days == null ? '' : ' j', sub: `${k.mttr_count} remédiation(s)${crit?.days != null ? ` · Critique ${nf1.format(crit.days)} j` : ''}` }),
+    { label: 'Critiques ouvertes', dot: 'critical', value: k.open_critical, sub: `sur ${k.open_total} ouvertes`, onClick: go({ ...open, tier: ['critical'] }) },
+    { label: 'Déjà exploitées', value: k.exploited_open, sub: 'par des attaquants', onClick: go({ ...open, exploited: 'yes' }) },
+    { label: 'En retard', value: k.overdue, sub: 'délai de correction dépassé', onClick: go({ ...open, overdue: 'yes' }) },
+    { label: 'Nouvelles, 7 jours', value: k.new_7d, sub: deltaText(k.new_7d, k.new_prev_7d, 'par rapport aux 7 jours précédents'), onClick: go({ detected_within: '7' }) },
+    { label: 'Nouvelles, 30 jours', value: k.new_30d, sub: deltaText(k.new_30d, k.new_prev_30d, 'par rapport aux 30 jours précédents'), onClick: go({ detected_within: '30' }) },
+    { label: 'Délai moyen de correction', value: mttr, unit: k.mttr_days == null ? '' : ' j', sub: `${k.mttr_count} correction${k.mttr_count > 1 ? 's' : ''} en 90 jours${crit?.days != null ? `, critiques : ${nf1.format(crit.days)} j` : ''}` },
   ];
-  $('#kpis').innerHTML = tiles.map((t) => t.html).join('');
-  for (const t of tiles) {
-    if (!t.onClick) continue;
-    const el = document.getElementById(t.id);
-    el.addEventListener('click', t.onClick);
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.onClick(); } });
-  }
+  const el = $('#kpis');
+  el.innerHTML = tiles.map(kpiTile).join('');
+  $$('[data-kpi]', el).forEach((b) => b.addEventListener('click', tiles[b.dataset.kpi].onClick));
 }
 
 function renderPerimeters(list) {
@@ -3514,7 +4396,7 @@ function renderPerimeters(list) {
       <span class="p-name">${esc(p.perimeter)}</span>
       <span class="p-index">${p.index}<span class="p-level">${esc(WEATHER_LABEL[p.level])}</span></span>
       ${weatherIcon(p.level)}
-      <span class="p-sub">${p.open} CVE ouverte(s) · ${p.assets} actif(s)</span>
+      <span class="p-sub">${p.open} faille${p.open > 1 ? 's' : ''} ouverte${p.open > 1 ? 's' : ''}, ${p.assets} actif${p.assets > 1 ? 's' : ''}</span>
     </button>`).join('');
   $$('#perimeters .perimeter').forEach((b) => b.addEventListener('click', () => {
     const p = b.dataset.perimeter;
@@ -3549,8 +4431,8 @@ function slaCell(i) {
   if (!i.sla_due_at) return '—';
   const days = Math.ceil((Date.parse(i.sla_due_at) - Date.now()) / DAY);
   return days < 0
-    ? `<span class="sla-late">Dépassé +${-days} j</span><span class="cell-sub">${fmtDate(i.sla_due_at)}</span>`
-    : `J-${days}<span class="cell-sub">${fmtDate(i.sla_due_at)}</span>`;
+    ? `<span class="sla-late">${-days} j de retard</span><span class="cell-sub">${fmtDate(i.sla_due_at)}</span>`
+    : `${days === 0 ? "aujourd'hui" : `dans ${days} j`}<span class="cell-sub">${fmtDate(i.sla_due_at)}</span>`;
 }
 
 const SORT_LABEL = {
@@ -3558,30 +4440,32 @@ const SORT_LABEL = {
   sla: 'échéance SLA', id: 'identifiant', vendor: 'éditeur', status: 'statut',
 };
 
+/** « Redis Redis » et « Citrix Citrix NetScaler » se lisent mal : l'éditeur n'est répété que s'il apporte quelque chose. */
+const productName = ({ vendor, product }) => (!vendor || product?.toLowerCase().startsWith(vendor.toLowerCase()) ? product : [vendor, product].filter(Boolean).join(' ')) || 'éditeur inconnu';
+
 function renderTable(list) {
   const tbody = $('#cve-table tbody');
   const ids = new Set(list.items.map((i) => i.id));
   state.selected = new Set([...state.selected].filter((id) => ids.has(id))); // la sélection porte sur la page affichée
   const from = list.total ? (list.page - 1) * list.page_size + 1 : 0;
   const to = Math.min(list.total, list.page * list.page_size);
-  $('#table-summary').textContent = `${list.total} CVE correspondant aux filtres · triées par ${SORT_LABEL[state.sort] ?? state.sort} ${state.dir === 'asc' ? '(croissant)' : '(décroissant)'}${state.sort === 'priority' ? ', risque ouvert d\'abord' : ''}`;
+  const filtered = !$('#reset-filters').hidden;
+  $('#table-summary').textContent = `${list.total} vulnérabilité${list.total > 1 ? 's' : ''}${filtered ? ' pour ces filtres' : ' suivies'}, par ${SORT_LABEL[state.sort] ?? state.sort}${state.sort === 'priority' ? ', les ouvertes d\'abord' : ''}`;
   if (!list.items.length) {
-    tbody.innerHTML = '<tr><td colspan="11" class="empty-state">Aucune CVE ne correspond à ces filtres.</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${$('#reset-filters').hidden ? "Aucune vulnérabilité suivie pour l'instant." : 'Aucune vulnérabilité ne correspond à ces filtres.'}</td></tr>`;
   } else {
     tbody.innerHTML = list.items.map((i) => `
       <tr data-id="${esc(i.id)}" tabindex="0" class="${i.open ? '' : 'resolved'}">
         <td class="sel"><input type="checkbox" ${state.selected.has(i.id) ? 'checked' : ''} aria-label="Sélectionner ${esc(i.id)}"></td>
-        <td>${tierBadge(i.tier, i.priority)}<div class="tags">${ssvcTag(i.ssvc)}</div></td>
-        <td><span class="cve-id">${esc(i.id)}</span><span class="cell-sub">publiée ${fmtDate(i.published_at)}</span></td>
-        <td><span class="cell-title">${esc(i.title)}</span>
-          <span class="cell-sub">${esc(i.vendor ?? '')}${i.product ? ` · ${esc(i.product)}` : ''} · ${i.assets.length} actif(s)${i.assignee ? ` · ${esc(i.assignee)}` : ''}</span></td>
-        <td class="num">${fmtScore(i.cvss)}<span class="cell-sub">${i.cvss_version ? `v${i.cvss_version}` : 'non scorée'}</span></td>
-        <td class="num">${fmtPct(i.epss_score)}<span class="cell-sub">${i.epss_percentile != null ? `centile ${Math.round(i.epss_percentile * 100)}` : ''}</span></td>
-        <td>${i.exploited ? `Oui<div class="tags">${i.kev ? '<span class="tag kev">KEV</span>' : ''}${i.kev_ransomware ? '<span class="tag ransom">Rançongiciel</span>' : ''}</div>` : `<span class="muted">Non</span>${i.poc_public ? '<div class="tags"><span class="tag">PoC public</span></div>' : ''}`}</td>
-        <td>${esc(EXPOSURES[i.exposure]?.label.replace(' (Internet)', '') ?? 'Inconnue')}<span class="cell-sub">${esc(CRITICALITY[i.criticality]?.label ?? '')}</span></td>
-        <td>${statusPill(i.status)}</td>
-        <td>${relDays(i.detected_at)}<span class="cell-sub">${fmtDate(i.detected_at)}</span></td>
-        <td>${slaCell(i)}</td>
+        <td class="c-prio">${tierBadge(i.tier, i.priority)}<span class="cell-sub" title="Décision SSVC (CISA) : ${esc(SSVC_FR[i.ssvc])}">SSVC ${esc(SSVC_LABEL[i.ssvc])}</span></td>
+        <td class="c-main"><span class="cell-title">${esc(i.title)}</span>
+          <span class="cell-sub">${esc(i.id)}, ${esc(productName(i))}${i.assets.length ? `, ${i.assets.length === 1 ? esc(i.assets[0].name) : `${i.assets.length} actifs`}` : ''}${i.assignee ? `, suivi par ${esc(i.assignee)}` : ''}</span>
+          ${i.exploited || i.poc_public || i.exposure === 'external' ? `<div class="tags">${i.exploited ? `<span class="tag kev">Exploitée${i.kev ? ' (CISA KEV)' : ''}</span>` : ''}${i.kev_ransomware ? '<span class="tag ransom">Rançongiciel</span>' : ''}${!i.exploited && i.poc_public ? '<span class="tag">Code d\'attaque public</span>' : ''}${i.exposure === 'external' ? '<span class="tag">Exposée à Internet</span>' : ''}</div>` : ''}</td>
+        <td class="num c-opt">${fmtScore(i.cvss)}</td>
+        <td class="num c-opt">${fmtPct(i.epss_score)}</td>
+        <td class="c-status">${statusPill(i.status)}</td>
+        <td class="c-opt">${relDays(i.detected_at)}<span class="cell-sub">${fmtDate(i.detected_at)}</span></td>
+        <td class="c-sla">${slaCell(i)}</td>
       </tr>`).join('');
   }
   $$('#cve-table th[data-sort]').forEach((th) => {
@@ -3591,9 +4475,9 @@ function renderTable(list) {
   const pages = Math.max(1, Math.ceil(list.total / list.page_size));
   $('#pager').innerHTML = `<span>${from}–${to} sur ${list.total}</span>
     <div class="actions">
-      <button class="btn small" type="button" data-page="${list.page - 1}" ${list.page <= 1 ? 'disabled' : ''}>← Précédent</button>
+      <button class="btn small" type="button" data-page="${list.page - 1}" ${list.page <= 1 ? 'disabled' : ''}>Précédent</button>
       <span>Page ${list.page} / ${pages}</span>
-      <button class="btn small" type="button" data-page="${list.page + 1}" ${list.page >= pages ? 'disabled' : ''}>Suivant →</button>
+      <button class="btn small" type="button" data-page="${list.page + 1}" ${list.page >= pages ? 'disabled' : ''}>Suivant</button>
     </div>`;
 }
 
@@ -3644,7 +4528,7 @@ function bindBulk() {
    Rapport de direction (imprimable / PDF)
    ===================================================================== */
 async function openReport() {
-  const params = filtersToParams(state.filters, { skipStatus: true });
+  const params = scopeParams();
   const listParams = new URLSearchParams(params);
   listParams.set('status', OPEN_STATUSES.join(','));
   listParams.set('page_size', '500');
@@ -3659,7 +4543,7 @@ async function openReport() {
         <td>${fmtDate(i.sla_due_at)}${i.overdue ? '<span class="cell-sub sla-late">Dépassée</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
     const late = list.items.filter((i) => i.overdue);
     $('#report').innerHTML = `
-      <p class="muted">Rapport de veille des vulnérabilités · ${fmtDateTime(d.generated_at)}${[...params.keys()].length ? ' · périmètre filtré' : ''}${state.meta.demo ? ' · données de démonstration' : ''}</p>
+      <p class="muted">Rapport de veille des vulnérabilités · ${fmtDateTime(d.generated_at)}${state.filters.perimeter ? ` · ${esc(state.filters.perimeter)}` : ''}${state.meta.demo ? ' · données de démonstration' : ''}</p>
       <h1>${esc(lvl.label)} — indice ${d.weather.index} / 100</h1>
       <p>${esc(lvl.advice)}${delta}</p>
       <dl class="report-kpis">
@@ -3679,6 +4563,7 @@ async function openReport() {
 
 function bindReport() {
   $('#btn-report').addEventListener('click', openReport);
+  $('#scope-clear').addEventListener('click', () => setFilters({ perimeter: '' }));
   $('#report-print').addEventListener('click', () => window.print());
   $('#report-close').addEventListener('click', () => $('#report-dialog').close());
   $('#export-csv').addEventListener('click', async (e) => {
@@ -4191,7 +5076,7 @@ async function loadSources() {
       <dt>NVD</dt><dd>accès public sans clé (5 requêtes / 30 s)</dd>
       <dt>Digest</dt><dd>envoi manuel depuis l'onglet Alertes</dd>
       <dt>Stockage utilisé</dt><dd>${s.storage_kb} Ko (limite habituelle : 5 Mo)</dd>` : `
-      <dt>Synchronisation auto</dt><dd>${s.auto_sync ? `toutes les ${s.auto_sync} min` : 'désactivée (AUTO_SYNC=1)'}</dd>
+      <dt>Synchronisation auto</dt><dd>${s.auto_sync ? `toutes les ${s.auto_sync} min` : 'désactivée (AUTO_SYNC=0)'}</dd>
       <dt>Clé API NVD</dt><dd>${s.nvd_api_key ? 'configurée (50 requêtes / 30 s)' : 'absente (5 requêtes / 30 s) — NVD_API_KEY'}</dd>
       <dt>SMTP</dt><dd>${s.smtp_configured ? 'configuré' : 'non configuré (SMTP_HOST…)'}</dd>
       <dt>Digest quotidien</dt><dd>chaque jour à ${s.digest_hour} h (DIGEST_HOUR)</dd>
@@ -4217,18 +5102,30 @@ async function loadSources() {
 
     const btn = $('#btn-sync');
     btn.disabled = s.sync.running;
-    btn.textContent = s.sync.running ? 'Synchronisation en cours…' : 'Synchroniser maintenant';
+    btn.textContent = s.sync.running ? 'Mise à jour en cours…' : 'Mettre à jour maintenant';
     clearTimeout(syncPoll);
     if (s.sync.running) syncPoll = setTimeout(loadSources, 2500);
     else if (btn.dataset.waiting) {
       delete btn.dataset.waiting;
-      toast('Synchronisation terminée : priorités recalculées et règles d\'alerte évaluées.');
+      toast('Mise à jour terminée : priorités recalculées et alertes vérifiées.');
       await loadMeta();
       refresh();
     }
   } catch (err) {
     toast(`Chargement des sources impossible : ${err.message}`);
   }
+}
+
+const openAsset = (id) => setFilters({ ...structuredClone(DEFAULT_FILTERS), status: [...OPEN_STATUSES], asset: id }, { scroll: true });
+
+async function reloadAll() {
+  state.filters = structuredClone(DEFAULT_FILTERS);
+  state.page = 1;
+  await loadMeta();
+  buildFilterControls();
+  syncFormFromState();
+  writeHash();
+  await Promise.all([refresh(), loadSources()]);
 }
 
 function bindSources() {
@@ -4238,7 +5135,7 @@ function bindSources() {
     try {
       await api('/api/sync', { method: 'POST', body: { sources } });
       e.target.dataset.waiting = '1';
-      toast(`Synchronisation lancée (${sources.join(', ').toUpperCase()}). NVD sans clé API peut prendre quelques minutes.`);
+      toast(`Mise à jour lancée (${sources.join(', ').toUpperCase()}). NVD sans clé API peut prendre quelques minutes.`);
       loadSources();
     } catch (err) { toast(err.message); }
   });
@@ -4265,15 +5162,6 @@ function bindSources() {
       loadSources();
     } catch (err) { toast(err.message); }
   });
-  const reloadAll = async () => {
-    state.filters = structuredClone(DEFAULT_FILTERS);
-    state.page = 1;
-    await loadMeta();
-    buildFilterControls();
-    syncFormFromState();
-    writeHash();
-    await Promise.all([refresh(), loadSources()]);
-  };
   const run = async (fn) => { try { await fn(); } catch (err) { toast(err.message); } };
   const onFile = (input, fn) => $(input).addEventListener('change', (e) => {
     const file = e.target.files[0];
@@ -4310,9 +5198,7 @@ function bindSources() {
   $('#assets-table').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-asset]');
     if (!tr) return;
-    state.view = 'dashboard';
-    showView('dashboard');
-    setFilters({ ...structuredClone(DEFAULT_FILTERS), asset: tr.dataset.asset }, { scroll: true });
+    openAsset(tr.dataset.asset);
   });
 }
 
@@ -4323,8 +5209,30 @@ async function loadMeta() {
   state.meta = await api('/api/meta');
   $('#demo-banner').hidden = !state.meta.demo;
   const last = state.meta.sources.map((s) => s.last_success).filter(Boolean).sort().pop();
-  $('#freshness').textContent = last ? `Synchronisé ${relTime(last)}` : 'Données d\'exemple';
+  const busy = state.meta.sync_running;
+  $('#freshness').className = `freshness${busy ? ' busy' : last ? ' live' : ''}`;
+  $('#freshness').textContent = busy ? 'Recherche de nouvelles failles…' : last ? `À jour ${relTime(last)}${state.meta.auto_sync ? ', automatique' : ', manuel'}` : state.meta.auto_sync ? 'Première mise à jour à venir' : 'Jamais mis à jour';
+  $$('[data-pc-only]').forEach((el) => { el.hidden = !globalThis.VEILLE_BACKEND; });
+  const changed = state.lastSync !== undefined && state.lastSync !== last;
+  state.lastSync = last;
+  if (changed) return true;
   api('/api/alerts?limit=1').then((a) => updatePendingBadge(a.pending_digest)).catch(() => {});
+  return false;
+}
+
+/** Les mises à jour se font en arrière-plan : l'affichage suit sans recharger la page. */
+async function follow() {
+  try {
+    if (await loadMeta()) {
+      const f = structuredClone(state.filters);
+      buildFilterControls();
+      state.filters = f;
+      syncFormFromState();
+      refresh();
+      if (state.view === 'alerts') loadAlerts();
+    }
+  } catch { /* serveur momentanément injoignable : nouvel essai au prochain passage */ }
+  setTimeout(follow, state.meta?.sync_running ? 5000 : 30000);
 }
 
 function initTheme() {
@@ -4370,6 +5278,8 @@ async function init() {
   bindRuleDialog();
   bindChannelDialog();
   bindSources();
+  $('#nav-pc').hidden = !globalThis.VEILLE_BACKEND;
+  bindPc({ api, toast, openAsset, refreshAll: async () => { await loadMeta(); buildFilterControls(); syncFormFromState(); refresh(); } });
   $('#drawer-backdrop').addEventListener('click', closeDetail);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.detailId && !$('dialog[open]')) closeDetail(); });
   window.addEventListener('hashchange', () => { applyHash(); refresh(); });
@@ -4383,7 +5293,13 @@ async function init() {
   const ro = new ResizeObserver(debounce(() => { if (state.dashboard && state.view === 'dashboard') renderCharts(state.dashboard); }, 120));
   ro.observe($('.charts'));
   applyHash();
+  if (!location.hash && globalThis.VEILLE_BACKEND) {
+    // Ouvert par le lanceur, sans analyse : on commence par là
+    const pc = await api('/api/pc');
+    if (pc.agent && !pc.scan) showView('pc');
+  }
   await refresh();
+  setTimeout(follow, 8000);
 }
 
 init().catch((err) => {

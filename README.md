@@ -4,7 +4,9 @@ Système de veille et d'alerte sur les vulnérabilités (CVE) : ingestion NVD / 
 rapprochement avec l'inventaire, **score de priorité contextuel**, **indice « météo » global et par périmètre**,
 tableau de bord filtrable, fiche de traitement par CVE et moteur d'alertes multicanal (webhook, Slack, Teams, e-mail, digest quotidien).
 
-- **Deux façons de l'utiliser** : un fichier HTML à ouvrir d'un double-clic, sans rien installer, ou un serveur Node.js.
+- **Analyse de ce PC** : logiciels installés comparés à NVD, 15 indicateurs de protection de Windows, liste d'actions classée. Rien à installer.
+- **Mises à jour automatiques** : nouvelles failles toutes les 2 h, analyse du PC chaque jour, clôture des failles corrigées.
+- **Trois façons de l'utiliser** : le lanceur Windows (avec analyse du PC), le fichier HTML seul, ou un serveur Node.js.
 - Zéro dépendance. Le serveur demande Node.js ≥ 22.15 (SQLite intégré `node:sqlite`, `fetch`, `node:test`). Testé avec Node 26.
 - Jeu de démonstration réaliste chargé au premier lancement : 49 CVE publiques réelles, 25 actifs, 5 règles, 5 canaux.
 
@@ -12,29 +14,40 @@ tableau de bord filtrable, fiche de traitement par CVE et moteur d'alertes multi
 
 ## 1. Démarrage rapide
 
-### 1.1 Sans installation (recommandé pour essayer)
+### 1.1 Sous Windows, avec l'analyse de ce PC (recommandé)
+
+1. Télécharger le projet (sur GitHub : *Code*, puis *Download ZIP*) et **extraire** le dossier.
+2. Double-cliquer sur `Lancer-Veille-CVE.cmd`. Windows peut demander une confirmation, car le fichier vient d'Internet.
+3. Cliquer sur **Analyser ce PC**. Comptez une minute de lecture, puis environ 15 secondes par logiciel reconnu (NVD limite le rythme des questions).
+
+Aucun droit administrateur n'est demandé et aucun réglage de Windows n'est modifié. Laisser la fenêtre réduite ouverte : la fermer arrête l'analyse locale. L'option « Ouvrir avec Windows » ajoute un raccourci dans le dossier Démarrage ; elle est désactivée par défaut.
+
+Si l'entreprise bloque les scripts PowerShell, le lanceur ne fonctionnera pas : utiliser le fichier HTML seul (§ 1.2), sans analyse automatique du PC.
+
+### 1.2 Fichier HTML seul
 
 1. Télécharger `Veille-CVE.html` (sur GitHub : ouvrir le fichier, puis bouton *Download raw file*).
 2. Double-cliquer dessus : l'application s'ouvre dans Edge, Chrome ou Firefox.
 
 Une connexion Internet n'est nécessaire que pour synchroniser les sources. Le même fichier est fourni dans `docs/index.html` pour une publication par GitHub Pages (*Settings → Pages → Deploy from a branch → main, /docs*).
 
-| | Fichier HTML | Serveur Node.js |
+| | Lanceur ou fichier HTML | Serveur Node.js |
 |---|---|---|
 | Installation | Aucune | Node.js ≥ 22.15 |
+| Analyse de ce PC | Avec le lanceur ; le fichier seul sait importer un relevé | Non |
 | Données | Dans ce navigateur, sur ce poste (sauvegarde et restauration par fichier) | Base SQLite |
-| Synchronisation NVD / KEV / EPSS | À la demande, ou toutes les 2 h tant que la page est ouverte ; accès NVD sans clé | Planifiée, clé NVD possible |
+| Synchronisation NVD / KEV / EPSS | Automatique toutes les 2 h **tant que la page est ouverte** ; accès NVD sans clé | Planifiée, clé NVD possible |
 | Slack, Teams, webhook | Envoi direct ; si le service refuse les appels d'une page web, envoi **sans accusé de réception ni signature HMAC** | Envoi confirmé, HMAC, reprises |
 | E-mail | Ouvre un brouillon dans la messagerie | Envoi SMTP |
 | Digest | Bouton « Envoyer maintenant » | Automatique chaque jour |
 
-Le KEV est lu sur le miroir GitHub officiel de la CISA, car cisa.gov refuse les appels depuis une page web. Vider les données de navigation efface la base : télécharger régulièrement une sauvegarde (elle contient aussi les adresses et secrets des canaux).
+Le KEV est lu sur le miroir GitHub officiel de la CISA, car cisa.gov refuse les appels depuis une page web. Vider les données de navigation efface la base : télécharger régulièrement une sauvegarde (elle contient aussi les adresses et secrets des canaux, et la liste des logiciels du PC). Le lanceur et le fichier ouvert directement ont chacun leurs données : passer de l'un à l'autre avec une sauvegarde.
 
-### 1.2 Avec le serveur Node.js
+### 1.3 Avec le serveur Node.js
 
 ```bash
 npm start            # http://127.0.0.1:8080 (base data/veille.db créée et peuplée au 1er lancement)
-npm test             # 35 tests : formules, CVSS, SSVC, rapprochement CPE, filtres, alertes, canaux, mode sans serveur
+npm test             # 40 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
 npm run build        # régénère Veille-CVE.html et docs/index.html après une modification
 npm run seed         # réinitialise la base avec le jeu de démonstration
 npm run sync         # synchronise KEV + NVD + EPSS (ou : npm run sync -- kev epss)
@@ -47,7 +60,7 @@ Variables d'environnement utiles (toutes facultatives) :
 |---|---|---|
 | `HOST` / `PORT` | `127.0.0.1` / `8080` | Adresse d'écoute (locale par défaut : l'application n'a pas d'authentification) |
 | `DB_PATH` | `data/veille.db` | Fichier SQLite |
-| `AUTO_SYNC` / `SYNC_INTERVAL_MIN` | `0` / `120` | Synchronisation automatique des sources |
+| `AUTO_SYNC` / `SYNC_INTERVAL_MIN` | `1` / `120` | Synchronisation automatique des sources (`AUTO_SYNC=0` pour la couper) |
 | `NVD_API_KEY` | — | Clé NVD (50 requêtes / 30 s au lieu de 5) — [demande gratuite](https://nvd.nist.gov/developers/request-an-api-key) |
 | `NVD_LOOKBACK_DAYS` | `7` | Fenêtre de la première synchronisation NVD |
 | `DIGEST_HOUR` | `8` | Heure locale d'envoi du digest quotidien |
@@ -55,7 +68,7 @@ Variables d'environnement utiles (toutes facultatives) :
 | `PUBLIC_URL` | `http://localhost:8080` | Lien inséré dans les notifications |
 | `HTTP_TIMEOUT_MS` / `HTTP_USER_AGENT` | `30000` / `veille-cve-meteo/1.0` | Appels sortants |
 
-Exemple (PowerShell) : `$env:NVD_API_KEY="…"; $env:AUTO_SYNC="1"; npm start`
+Exemple (PowerShell) : `$env:NVD_API_KEY="…"; npm start`
 
 ---
 
@@ -84,7 +97,7 @@ Exemple (PowerShell) : `$env:NVD_API_KEY="…"; $env:AUTO_SYNC="1"; npm start`
    └─────────────────────────────────────────────────┘    graphiques SVG, liste, fiche CVE, alertes
 ```
 
-Pipeline de synchronisation (`src/ingest/sync.js`) : **KEV → enrichissement NVD des CVE importées depuis KEV → NVD incrémental → EPSS → recalcul des priorités → évaluation des règles d'alerte**. Chaque exécution est journalisée (`ingestion_run`) et visible dans l'onglet *Sources & inventaire*.
+Pipeline de synchronisation (`src/ingest/sync.js`) : **KEV → enrichissement NVD des CVE importées depuis KEV → NVD incrémental → EPSS → recalcul des priorités → évaluation des règles d'alerte**. Chaque exécution est journalisée (`ingestion_run`) et visible dans la page *Réglages*.
 
 | Dossier / fichier | Contenu |
 |---|---|
@@ -92,6 +105,8 @@ Pipeline de synchronisation (`src/ingest/sync.js`) : **KEV → enrichissement NV
 | `src/shared/scoring.js` | Formules de priorité et de météo, niveaux, SLA, calculateur CVSS 3.1 — servi tel quel au navigateur |
 | `src/shared/model.js` | Filtres, tri, tableau de bord, règles d'alerte, import et export CSV — commun aux deux modes |
 | `src/repository.js` | Accès SQLite : fiche, suivi, traitement groupé, import de l'inventaire |
+| `Lancer-Veille-CVE.cmd`, `pc/agent.ps1` | Lanceur Windows : relevé du PC et serveur local (PowerShell 5.1, fourni avec Windows) |
+| `src/shared/pc.js` | Reconnaissance des logiciels, requêtes NVD, indicateurs et score de protection |
 | `public/js/local/` | Mode sans serveur : mêmes routes que l'API, données dans le navigateur |
 | `scripts/build-standalone.js` | Assemble le fichier HTML unique |
 | `src/ingest/` | Connecteurs NVD, KEV, EPSS, rapprochement inventaire, client HTTP avec reprises |
@@ -154,6 +169,24 @@ Les entrées de l'arbre sont **estimées**, pas évaluées par la CISA :
 | Impact technique | total si confidentialité *et* intégrité élevées ; sans vecteur, total si CVSS ≥ 9 |
 | Impact sur la mission | criticité de l'actif : vital = fort ; important ou inconnu = moyen ; sinon faible |
 
+### 3.4 Analyse de ce PC
+
+**Failles des logiciels.** Chaque logiciel reconnu (environ 50 produits courants, plus Windows) est recherché dans NVD par deux requêtes : les failles décrites par plage de versions, et celles qui citent la version exacte. Trois cas sont distingués : vulnérable, aucune faille connue, *non vérifiable*. Les logiciels non reconnus sont listés : leur sécurité n'est pas évaluée. Les 30 failles les plus prioritaires de chaque logiciel sont suivies ; le total reste affiché.
+
+Une faille publiée il y a plus de deux ans sans aucune version précisée est écartée, car NVD en garde des années 2000 pour des logiciels toujours vivants. Leur nombre est affiché sous le tableau.
+
+**Score de protection (0-100).** Moyenne pondérée de 15 réglages : conforme = 1, à améliorer = 0,5, à corriger = 0. Les points non vérifiables sont exclus du calcul. Les failles logicielles n'entrent pas dans ce score.
+
+| Poids | Indicateurs |
+|---|---|
+| 20 | Mises à jour Windows en attente, antivirus |
+| 15 | Pare-feu |
+| 8 à 10 | Version de Windows prise en charge, chiffrement du disque, dernier correctif, contrôle de compte |
+| 5 | Démarrage sécurisé, compte administrateur, bureau à distance, ouverture de session automatique, SMBv1 |
+| 3 | Protection LSA, redémarrage en attente, programmes à l'écoute du réseau |
+
+**Clôture automatique.** Quand un logiciel est mis à jour ou désinstallé, ses failles passent à « Corrigé ». Elles sont rouvertes si la version vulnérable revient. Si NVD n'a pas pu être interrogé, rien n'est clôturé.
+
 ---
 
 ## 4. Schéma de données (SQLite)
@@ -195,7 +228,7 @@ Rapprochement avec l'inventaire (`src/shared/matcher.js`) :
 2. **Nom éditeur / produit** pour KEV, qui ne publie pas de CPE.
 3. **Mots-clés surveillés** : CVE suivie même sans actif (exposition inconnue) — utile car le NVD met souvent plusieurs jours à publier les CPE. L'éditeur est alors déduit du CNA (`psirt@fortinet.com` → Fortinet) ; quand l'analyse NVD arrive, la CVE est automatiquement rattachée aux actifs concernés et sa priorité recalculée.
 
-Le serveur n'envoie aux sources publiques que des requêtes anonymes (aucune donnée d'inventaire ne sort).
+**Ce qui sort de votre poste.** La synchronisation ne transmet aucune donnée d'inventaire, hormis les identifiants CVE suivis (EPSS). L'analyse du PC envoie à NVD le **nom et la version des logiciels reconnus**, rien d'autre : ni nom du PC, ni compte, ni fichiers, ni logiciels non reconnus. Le relevé reste dans `%LOCALAPPDATA%\VeilleCVE` et dans le navigateur.
 
 ---
 
@@ -237,7 +270,7 @@ L'URL d'un webhook Slack/Teams valant secret, l'interface n'en affiche que l'hô
 | GET / POST | `/api/sources`, `/api/sync` | État des sources, synchronisation à la demande |
 | PUT | `/api/settings` | Mots-clés surveillés, délais SLA |
 
-Filtres : `q`, `tier`, `status`, `ssvc`, `exploited=yes|no`, `exposure`, `vendor`, `product`, `asset`, `perimeter`, `cvss_min`, `cvss_max`, `epss_min`, `published_from/to`, `detected_from/to`, `detected_within` (jours), `overdue=yes`. L'URL de l'interface reprend ces paramètres : une vue filtrée se partage par simple lien.
+Filtres : `q`, `tier`, `status`, `ssvc`, `exploited=yes|no`, `exposure`, `vendor`, `product`, `asset`, `perimeter`, `cvss_min`, `cvss_max`, `epss_min`, `published_from/to`, `detected_from/to`, `detected_within` (jours), `overdue=yes`. Dans l'interface, les filtres s'appliquent à la page *Vulnérabilités* ; l'accueil ne se filtre que par périmètre. L'URL reprend ces paramètres : une vue filtrée se partage par simple lien.
 
 ---
 
@@ -245,7 +278,7 @@ Filtres : `q`, `tier`, `status`, `ssvc`, `exploited=yes|no`, `exposure`, `vendor
 
 Les CVE sont **réelles et publiques** (NetScaler CVE-2025-7775, React2Shell, WSUS, Redis « RediShell », Ivanti Connect Secure, regreSSHion, ESXi, Terrapin…) avec leurs vecteurs CVSS (vérifiés par les tests). Les résumés, les scores EPSS et les dates de détection sont **illustratifs** ; l'inventaire, les statuts, les équipes et les notes sont **fictifs**. Le bandeau « Mode démonstration » le rappelle. Une synchronisation remplace scores, EPSS et statut KEV par les valeurs officielles.
 
-Pour partir de votre propre inventaire : onglet *Sources & inventaire* → *Modèle CSV*, compléter le fichier (avec les CPE si possible), puis *Importer un CSV*. En mode sans serveur, *Vider les CVE et l'inventaire* supprime d'abord la démonstration.
+Pour partir de votre propre inventaire : page *Réglages* → *Modèle CSV*, compléter le fichier (avec les CPE si possible), puis *Importer un CSV*. En mode sans serveur, *Vider les CVE et l'inventaire* supprime d'abord la démonstration.
 
 ---
 
@@ -255,6 +288,7 @@ Pour partir de votre propre inventaire : onglet *Sources & inventaire* → *Mod�
 - En-têtes : CSP stricte (`script-src 'self'`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`.
 - Requêtes modifiantes : contrôle d'origine (anti-CSRF), `Content-Type: application/json` exigé, corps limité à 2 Mo.
 - Fichier HTML : CSP n'autorisant que le script fourni (empreinte SHA-256). Les données et secrets de canaux y sont stockés **en clair** dans le navigateur : à réserver à un poste de confiance.
+- Lanceur Windows : écoute sur `localhost` uniquement ; l'en-tête `Host` est contrôlé et un en-tête propre à l'application est exigé, donc un autre site web ne peut ni lire le relevé ni lancer une analyse. Un autre programme du même PC le pourrait.
 - Données échappées à l'affichage ; liens externes en `rel="noopener noreferrer"` et limités à http/https.
 - Secrets : SMTP uniquement par variables d'environnement ; URL de webhook et secret HMAC jamais renvoyés à l'interface.
 - Export CSV neutralisé contre l'injection de formules (`=`, `+`, `-`, `@`).
@@ -263,7 +297,9 @@ Pour partir de votre propre inventaire : onglet *Sources & inventaire* → *Mod�
 
 ## 10. Limites connues et pistes d'évolution
 
-**Limites** : historique météo reconstitué avec les scores actuels (pas d'instantanés) ; pas de prise en compte des configurations CPE « ET » (plateforme) ni des mises à jour CPE (`h1`, `sp2`) — le rapprochement est volontairement prudent (faux positifs plutôt que faux négatifs) ; mono-utilisateur, mono-organisation.
+**Limites de l'analyse du PC** : Windows seulement ; failles de Microsoft 365 non comparables par version ; pas d'analyse des fichiers, des bibliothèques embarquées ni des extensions de navigateur ; l'automatisation s'arrête quand l'application est fermée. Elle complète un antivirus ou un outil d'entreprise, elle ne les remplace pas.
+
+**Limites générales** : historique météo reconstitué avec les scores actuels (pas d'instantanés) ; pas de prise en compte des configurations CPE « ET » (plateforme) ni des mises à jour CPE (`h1`, `sp2`) — le rapprochement est volontairement prudent (faux positifs plutôt que faux négatifs) ; mono-utilisateur, mono-organisation.
 
 **Évolutions proposées**, par ordre de valeur :
 

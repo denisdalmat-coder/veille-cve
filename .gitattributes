@@ -1,0 +1,2 @@
+# Le lanceur doit garder ses fins de ligne Windows
+*.cmd -text
