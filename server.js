@@ -13,6 +13,7 @@ import {
 import { SOURCES, runSync, syncState } from './src/ingest/sync.js';
 import { isEmpty, seedDemo } from './src/seed.js';
 import { DEFAULT_SLA_DAYS } from './src/shared/scoring.js';
+import { NEWS_URL, isNews, newest } from './src/shared/news.js';
 
 const db = openDb(config.dbPath);
 if (isEmpty(db)) {
@@ -93,6 +94,20 @@ const route = (method, pattern, handler) => routes.push({ method, re: new RegExp
 route('GET', '/api/health', () => ({ status: 'ok', time: new Date().toISOString() }));
 route('GET', '/api/meta', () => ({ ...meta(db), auto_sync: config.autoSync, sync_running: syncState().running }));
 // La météo et les indicateurs décrivent tout le cycle de vie : le filtre de statut ne s'applique qu'à la liste.
+let newsCache = null;
+let newsAt = 0;
+route('GET', '/api/news', async () => {
+  if (!newsCache) { try { newsCache = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'actualite.json'), 'utf8')); } catch { /* pas de relevé local */ } }
+  if (Date.now() - newsAt > 3600000) {
+    newsAt = Date.now() - 3300000; // en cas d'échec, nouvel essai dans cinq minutes
+    try {
+      const res = await fetch(NEWS_URL, { signal: AbortSignal.timeout(15000) });
+      if (res.ok) { newsCache = newest(await res.json(), newsCache); newsAt = Date.now(); }
+    } catch { /* hors connexion : dernier relevé connu */ }
+  }
+  if (!isNews(newsCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
+  return newsCache;
+});
 route('GET', '/api/dashboard', ({ url }) => dashboardFor(loadEnriched(db), loadAssets(db), url.searchParams));
 
 route('GET', '/api/cves', ({ url }) => listPage(loadEnriched(db), url.searchParams));

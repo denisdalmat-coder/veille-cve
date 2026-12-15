@@ -17,6 +17,7 @@
     </a>
     <nav class="nav" aria-label="Sections">
       <a href="#v=dashboard" data-view="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Accueil</span></a>
+      <a href="#v=news" data-view="news"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9s.5-6 3.5-9"/></svg><span>Actualité</span></a>
       <a href="#v=pc" data-view="pc" id="nav-pc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg><span>Mon PC</span></a>
       <a href="#v=list" data-view="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Vulnérabilités</span></a>
       <a href="#v=alerts" data-view="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span>Alertes</span><span class="count" id="nav-pending" hidden></span></a>
@@ -96,6 +97,17 @@
     </section>
 
     <!-- ============================== MON PC ============================== -->
+    <section class="view" id="view-news" aria-label="Actualité" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Actualité des failles, monde et France</h1>
+          <p class="muted" id="news-sub"></p>
+        </div>
+        <div class="actions"><button class="btn" type="button" id="btn-news-report">Rapport d'actualité</button></div>
+      </div>
+      <div id="news-body" class="pc-body"></div>
+    </section>
+
     <section class="view" id="view-pc" aria-label="Mon PC" hidden>
       <div class="page-head">
         <div>
@@ -370,7 +382,8 @@
           <tr><td>NVD API 2.0 (NIST)</td><td>Nouvelles CVE, CVSS, CWE, configurations CPE pour le rapprochement avec l'inventaire</td><td>Toutes les 2 h (incrémental par date de modification)</td></tr>
           <tr><td>CISA KEV</td><td>Exploitation active confirmée, usage par rançongiciel, action requise</td><td>Quotidienne (jours ouvrés)</td></tr>
           <tr><td>FIRST EPSS</td><td>Probabilité d'exploitation sous 30 jours</td><td>Quotidienne</td></tr>
-          <tr><td>Avis éditeurs, CERT-FR, CVE List V5, OSV, EUVD</td><td>Correctifs, contournements, CVE en attente d'analyse NVD, dépendances open source</td><td>Connecteurs à ajouter (voir README)</td></tr>
+          <tr><td>CERT-FR (ANSSI)</td><td>Alertes et avis en français, page Actualité. « France » y désigne ces publications, pas les attaques subies en France</td><td>Deux fois par jour</td></tr>
+          <tr><td>Avis éditeurs, CVE List V5, OSV, EUVD</td><td>Correctifs, contournements, CVE en attente d'analyse NVD, dépendances open source</td><td>Connecteurs à ajouter (voir README)</td></tr>
         </tbody>
       </table>
     </section>
@@ -444,7 +457,7 @@
     </form>
   </dialog>
 
-  <dialog id="report-dialog" aria-label="Rapport de direction">
+  <dialog id="report-dialog" aria-label="Rapport">
     <div class="report-actions">
       <button class="btn primary" type="button" id="report-print">Imprimer / enregistrer en PDF</button>
       <button class="btn ghost" type="button" id="report-close">Fermer</button>

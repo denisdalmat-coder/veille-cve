@@ -17,6 +17,7 @@ import {
 import {
   PC_PERIMETER, fixedVersion, highestVersion, identifySoftware, normalizeScan, nvdAnyVersion, nvdQueries, pcIndicators, pcMatch,
 } from '/shared/pc.js';
+import { NEWS_URL, isNews, newest } from '/shared/news.js';
 import { deliver } from './notify.js';
 
 const KEY = 'veille-cve:v1';
@@ -676,6 +677,21 @@ route('GET', '/api/meta', () => {
   return buildMeta(enriched(), sortedAssets(), {
     mode: 'local', auto_sync: db.settings.auto_sync, sync_running: Boolean(running), sla_days: db.settings.sla_days, demo: db.settings.demo, sources: Object.entries(last).map(([source, last_success]) => ({ source, last_success })),
   });
+});
+let newsCache = null;
+let newsAt = 0;
+/** Actualité mondiale et française : relevé quotidien publié avec le projet, à défaut celui fourni avec l'application. */
+route('GET', '/api/news', async () => {
+  newsCache ??= globalThis.VEILLE_NEWS ?? null;
+  if (Date.now() - newsAt > 3600000) {
+    newsAt = Date.now() - 3300000; // en cas d'échec, nouvel essai dans cinq minutes
+    try {
+      const res = await fetch(NEWS_URL, { signal: AbortSignal.timeout(15000) });
+      if (res.ok) { newsCache = newest(await res.json(), newsCache); newsAt = Date.now(); }
+    } catch { /* hors connexion : le dernier relevé connu reste affiché, daté */ }
+  }
+  if (!isNews(newsCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
+  return newsCache;
 });
 route('GET', '/api/dashboard', ({ sp }) => dashboardFor(enriched(), db.assets, sp));
 route('GET', '/api/cves', ({ sp }) => listPage(enriched(), sp));

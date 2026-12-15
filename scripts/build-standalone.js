@@ -42,7 +42,8 @@ add('public/js/standalone.js');
 
 const dataset = JSON.stringify(JSON.parse(read('data/sample-dataset.json')));
 // « </script » et « <!-- » dans le code ou les données ne doivent pas fermer la balise
-const script = `'use strict';\nglobalThis.VEILLE_DATASET = ${dataset};\nconst __m = {};\n${modules.join('\n')}\n`
+const news = JSON.stringify(JSON.parse(read('data/actualite.json'))); // relevé de secours, remplacé en ligne par celui du jour
+const script = `'use strict';\nglobalThis.VEILLE_DATASET = ${dataset};\nglobalThis.VEILLE_NEWS = ${news};\nconst __m = {};\n${modules.join('\n')}\n`
   .replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 
 new vm.Script(script, { filename: 'Veille-CVE.html' }); // échoue ici si l'assemblage n'est pas du JavaScript valide

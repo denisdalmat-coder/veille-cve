@@ -21,7 +21,7 @@ export function hideTip() { tip().hidden = true; }
 function niceMax(v) {
   if (v <= 4) return 4;
   const pow = 10 ** Math.floor(Math.log10(v));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * pow >= v) return m * pow;
+  for (const m of [1, 2, 2.5, 4, 5, 6, 8, 10]) if (m * pow >= v) return m * pow;
   return 10 * pow;
 }
 
@@ -141,9 +141,9 @@ export function stackedColumns(el, data, opts) {
 
   const every = data.length > 8 ? 2 : 1;
   el.innerHTML = `
-  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Nouvelles détections par semaine sur ${data.length} semaines, total ${totals.reduce((a, b) => a + b, 0)}.">
+  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.aria ?? 'Nouvelles détections par semaine')} sur ${data.length} semaines, total ${totals.reduce((a, b) => a + b, 0)}.">
     <g class="grid">${ticks.filter((t) => t > 0).map((t) => `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(t)}" y2="${y(t)}"/>`).join('')}</g>
-    ${ticks.map((t) => `<text x="${m.l - 6}" y="${y(t) + 3.5}" text-anchor="end">${t}</text>`).join('')}
+    ${ticks.map((t) => `<text x="${m.l - 6}" y="${y(t) + 3.5}" text-anchor="end">${t.toLocaleString('fr-FR')}</text>`).join('')}
     <line class="baseline" x1="${m.l}" x2="${m.l + iw}" y1="${y(0)}" y2="${y(0)}"/>
     ${data.map((d, i) => (i % every === (data.length - 1) % every ? `<text x="${m.l + band * i + band / 2}" y="${H - 6}" text-anchor="middle">${fmtDay(d.start)}</text>` : '')).join('')}
     ${cols}
@@ -154,8 +154,36 @@ export function stackedColumns(el, data, opts) {
     const total = opts.keys.reduce((s, k) => s + d[k], 0);
     g.addEventListener('mousemove', (ev) => showTip(`<div class="tt-title">Semaine du ${fmtDay(d.start)} au ${fmtDay(d.end)}</div>
       ${opts.keys.map((k) => `<div class="tt-row"><span><i class="dot ${k}"></i>${esc(opts.labels[k])}</span><b>${d[k]}</b></div>`).join('')}
-      <div class="tt-row"><span>Total détectées</span><b>${total}</b></div>
-      <div class="tt-row"><span>Résolues dans la semaine</span><b>${d.resolved}</b></div>`, ev.clientX, ev.clientY));
+      <div class="tt-row"><span>${esc(opts.totalLabel ?? 'Total détectées')}</span><b>${total}</b></div>
+      ${d.resolved == null ? '' : `<div class="tt-row"><span>Résolues dans la semaine</span><b>${d.resolved}</b></div>`}`, ev.clientX, ev.clientY));
+    g.addEventListener('mouseleave', hideTip);
+  });
+}
+
+/** Colonnes d'une seule série ; seuls le maximum et la dernière valeur sont étiquetés. */
+export function columns(el, rows, opts) {
+  const W = el.clientWidth || 320;
+  const H = el.clientHeight || 170;
+  const m = { l: 4, r: 4, t: 22, b: 22 };
+  const fmt = new Intl.NumberFormat('fr-FR');
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  const peak = rows.findIndex((r) => r.value === max);
+  const band = (W - m.l - m.r) / rows.length;
+  const bw = Math.min(24, band * 0.66);
+  const ih = H - m.t - m.b;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label)} : ${rows.map((r) => `${esc(r.title)} ${r.value}`).join(', ')}">
+    <line class="baseline" x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}"/>
+    ${rows.map((r, i) => {
+      const x = m.l + band * i;
+      const h = (r.value / max) * ih;
+      const shown = i === rows.length - 1 || (i === peak && rows.length - 1 - i > 2);
+      return `<g class="col" data-i="${i}"><rect class="hit" x="${x}" y="0" width="${band}" height="${H}"/><path class="bar" d="${colPath(x + (band - bw) / 2, m.t + ih - h, bw, h)}"/>
+        ${shown ? `<text class="bar-label" x="${i === rows.length - 1 ? W - m.r : x + band / 2}" y="${m.t + ih - h - 6}" text-anchor="${i === rows.length - 1 ? 'end' : 'middle'}">${fmt.format(r.value)}</text>` : ''}
+        ${(rows.length - 1 - i) % 3 === 0 ? `<text x="${x + band / 2}" y="${H - 5}" text-anchor="middle">${esc(r.label)}</text>` : ''}</g>`;
+    }).join('')}</svg>`;
+  el.querySelectorAll('.col').forEach((g) => {
+    const r = rows[Number(g.dataset.i)];
+    g.addEventListener('mousemove', (ev) => showTip(`<div class="tt-title">${esc(r.title)}</div><div class="tt-row"><span>${esc(opts.label)}</span><b>${fmt.format(r.value)}</b></div>`, ev.clientX, ev.clientY));
     g.addEventListener('mouseleave', hideTip);
   });
 }

@@ -629,6 +629,56 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
   .cve-table .c-sla .cell-sub { display: inline; margin-left: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+/* ------------------------------ Actualité ------------------------------ */
+.report-kpis.by3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.zones, .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.zone dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0 0; }
+.zone dt { font-size: 14px; color: var(--text-2); }
+.zone dd { margin: 0; font: 600 34px/1.2 var(--display); }
+.zone dd small { display: block; font: 400 14px/1.35 var(--font); color: var(--text-2); }
+.alert-list, .riser-list, .plain, .meters, .feed { list-style: none; margin: 0; padding: 0; }
+.alert-list li { border-left: 4px solid var(--tier-high); padding: 2px 0 2px 16px; }
+.alert-list li + li { margin-top: 20px; }
+.alert-list p { margin: 4px 0; max-width: 95ch; }
+.news-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 14px; }
+.news-filters label:not(.chip) { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--text-2); }
+.news-filters select, .news-filters input[type="search"] { max-width: 230px; }
+.feed-day h3 { padding: 16px 0 6px; border-bottom: 1px solid var(--border); }
+.feed-day:first-child h3 { padding-top: 0; }
+.feed-item { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; padding: 12px 0; }
+.feed-item + .feed-item { border-top: 1px solid var(--grid); }
+.feed-item strong, .riser-list strong, .alert-list strong { font-weight: 600; }
+.feed a, .alert-list strong a { color: var(--text); text-decoration-color: var(--axis); text-underline-offset: 3px; }
+.kind { font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
+.kind::before { content: ""; width: 9px; height: 9px; flex: none; border-radius: 50%; border: 2px solid var(--axis); }
+.kind.alerte::before { background: var(--tier-critical); border-color: var(--tier-critical); border-radius: 0; transform: rotate(45deg); }
+.kind.kev::before { background: var(--tier-high); border-color: var(--tier-high); }
+.kind.critical::before { border-color: var(--tier-critical); }
+.tag.own { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+#news-feed > .btn, #vendor-table > .btn { margin-top: 14px; }
+.bar-cell { display: flex; align-items: center; gap: 8px; min-width: 150px; font-variant-numeric: tabular-nums; }
+.bar-cell .b { height: 10px; min-width: 2px; flex: none; max-width: calc(100% - 52px); border-radius: 0 4px 4px 0; background: var(--series-1); }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.trio h3 { margin-bottom: 4px; }
+.chart.small { height: 170px; }
+.meters li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 7px 0; }
+.meters .meter { grid-column: 1 / -1; }
+.meters .val { font-variant-numeric: tabular-nums; }
+.meters small { color: var(--text-2); display: inline-block; min-width: 4.2em; text-align: right; }
+.riser-list li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; padding: 10px 0; }
+.riser-list li + li, .plain li + li { border-top: 1px solid var(--border); }
+.riser-list .up { font: 600 24px/1.2 var(--display); }
+.riser-list small { display: block; font: 400 13px var(--font); color: var(--text-2); }
+.plain li { padding: 9px 0; }
+.stale { margin: 0; padding: 12px 16px; border-left: 4px solid var(--tier-medium); background: color-mix(in srgb, var(--tier-medium) 12%, var(--surface)); }
+@media (max-width: 1080px) { .zones, .duo, .trio { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .zone dl { grid-template-columns: 1fr 1fr; }
+  .feed-item { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .nav { gap: 0; }
+  .nav a { font-size: 10.5px; }
+}
+
 @media (forced-colors: active) {
   .dot, .st, .gauge path, .scale-bar > span, .chart .seg-critical, .chart .seg-high, .chart .seg-medium, .chart .seg-low { forced-color-adjust: none; }
 }

@@ -5,6 +5,7 @@ rapprochement avec l'inventaire, **score de priorité contextuel**, **indice « 
 tableau de bord filtrable, fiche de traitement par CVE et moteur d'alertes multicanal (webhook, Slack, Teams, e-mail, digest quotidien).
 
 - **Analyse de ce PC** : logiciels installés comparés à NVD, 15 indicateurs de protection de Windows, liste d'actions classée. Rien à installer.
+- **Actualité monde et France** : fil d'actualité, analyse par éditeur, tendances sur douze mois, alertes du CERT-FR, rapport imprimable.
 - **Mises à jour automatiques** : nouvelles failles toutes les 2 h, analyse du PC chaque jour, clôture des failles corrigées.
 - **Trois façons de l'utiliser** : le lanceur Windows (avec analyse du PC), le fichier HTML seul, ou un serveur Node.js.
 - Zéro dépendance. Le serveur demande Node.js ≥ 22.15 (SQLite intégré `node:sqlite`, `fetch`, `node:test`). Testé avec Node 26.
@@ -47,7 +48,7 @@ Le KEV est lu sur le miroir GitHub officiel de la CISA, car cisa.gov refuse les 
 
 ```bash
 npm start            # http://127.0.0.1:8080 (base data/veille.db créée et peuplée au 1er lancement)
-npm test             # 40 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
+npm test             # 46 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
 npm run build        # régénère Veille-CVE.html et docs/index.html après une modification
 npm run seed         # réinitialise la base avec le jeu de démonstration
 npm run sync         # synchronise KEV + NVD + EPSS (ou : npm run sync -- kev epss)
@@ -109,6 +110,9 @@ Pipeline de synchronisation (`src/ingest/sync.js`) : **KEV → enrichissement NV
 | `src/shared/pc.js` | Reconnaissance des logiciels, requêtes NVD, indicateurs et score de protection |
 | `public/js/local/` | Mode sans serveur : mêmes routes que l'API, données dans le navigateur |
 | `scripts/build-standalone.js` | Assemble le fichier HTML unique |
+| `src/shared/news.js`, `scripts/build-news.js` | Actualité : agrégation par éditeur, collecte des sources mondiales et françaises (`npm run news`, environ 5 minutes) |
+| `.github/workflows/actualite.yml` | Collecte automatique deux fois par jour, publiée dans la branche `actualite` |
+| `data/actualite.json` | Relevé fourni avec l'application, utilisé tant qu'aucun plus récent n'est joignable |
 | `src/ingest/` | Connecteurs NVD, KEV, EPSS, rapprochement inventaire, client HTTP avec reprises |
 | `src/alerts/` | Règles et évaluation, canaux, client SMTP minimal (TLS implicite / STARTTLS) |
 | `public/` | Interface (HTML/CSS/JS natifs, graphiques SVG faits main, thèmes clair et sombre) |
@@ -221,12 +225,24 @@ Principes : l'ingestion ne touche jamais `tracking` (le travail des analystes n'
 | **CISA KEV** | Exploitation active confirmée, usage par rançongiciels, action requise | Quotidienne (jours ouvrés) | Fichier JSON complet ; met à jour les CVE suivies et importe les entrées des 30 derniers jours qui touchent l'inventaire (nom éditeur/produit) ou un mot-clé surveillé |
 | **NVD API 2.0** | Nouvelles CVE, CVSS 3.1 / 4.0, CWE, configurations CPE | Toutes les 2 h | Incrémental par `lastModStartDate/EndDate` (fenêtre ≤ 120 j, pages de 2 000, pause 6,5 s sans clé / 0,7 s avec clé) |
 | **FIRST EPSS** | Probabilité d'exploitation à 30 jours et centile | Quotidienne (publication vers 00 h UTC) | API par lots de 100 CVE suivies |
-| À ajouter | Avis éditeurs, CERT-FR, CVE List V5 (cvelistV5), OSV, EUVD (ENISA) | — | Voir § 9 |
+| **CERT-FR (ANSSI)** | Alertes et avis en français | Deux fois par jour | Données ouvertes JSON, lues par `scripts/build-news.js` (le site n'autorise pas la lecture depuis une page web) |
+| À ajouter | Avis éditeurs, CVE List V5 (cvelistV5), OSV, EUVD (ENISA) | — | Voir § 9 |
 
 Rapprochement avec l'inventaire (`src/shared/matcher.js`) :
 1. **CPE 2.3** : même éditeur et produit, version exacte ou plage `versionStart/End{Including,Excluding}` ; comparaison de versions tolérante (`7.2.10`, `22.7R2.5`, `9.6p1`, `14.1-47.46`, `2.15.0-rc1`) ; une version CPE « - » n'est jamais traitée comme « toutes versions ».
 2. **Nom éditeur / produit** pour KEV, qui ne publie pas de CPE.
 3. **Mots-clés surveillés** : CVE suivie même sans actif (exposition inconnue) — utile car le NVD met souvent plusieurs jours à publier les CPE. L'éditeur est alors déduit du CNA (`psirt@fortinet.com` → Fortinet) ; quand l'analyse NVD arrive, la CVE est automatiquement rattachée aux actifs concernés et sa priorité recalculée.
+
+### Page Actualité : comment lire les chiffres
+
+- **Période** : 30 jours complets, comparés aux 30 précédents. En dessous de 10 cas, l'écart est donné en nombre et non en pourcentage.
+- **Monde** : CVE publiées par NVD, hors CVE rejetées. Une CVE qui touche plusieurs éditeurs compte pour chacun d'eux, donc la somme des éditeurs dépasse le total.
+- **Attaques constatées** : entrées du catalogue CISA KEV, à leur date d'ajout. Le délai affiché va de la publication de la faille à cet ajout, pas à la première attaque réelle.
+- **France** : publications du CERT-FR. Elles ne mesurent pas les attaques subies en France. Les avis mensuels de l'année sont datés d'après la numérotation, car la liste publique ne donne que la dernière révision.
+- **Un volume élevé n'est pas une mauvaise note** : certains éditeurs, comme le noyau Linux, déclarent une CVE pour presque chaque correctif.
+- **« Dans votre inventaire »** est calculé sur votre poste ; rien n'est envoyé.
+
+La collecte (NVD : plus de 35 000 fiches) est trop lourde pour un navigateur. Elle tourne donc dans GitHub Actions, et l'application télécharge un seul fichier d'environ 250 Ko. Si la collecte s'arrête, la page affiche le dernier relevé avec sa date et un avertissement au bout de trois jours. GitHub suspend les tâches planifiées après 60 jours sans activité sur le dépôt : il suffit de les réactiver dans l'onglet *Actions*.
 
 **Ce qui sort de votre poste.** La synchronisation ne transmet aucune donnée d'inventaire, hormis les identifiants CVE suivis (EPSS). L'analyse du PC envoie à NVD le **nom et la version des logiciels reconnus**, rien d'autre : ni nom du PC, ni compte, ni fichiers, ni logiciels non reconnus. Le relevé reste dans `%LOCALAPPDATA%\VeilleCVE` et dans le navigateur.
 
@@ -259,6 +275,7 @@ L'URL d'un webhook Slack/Teams valant secret, l'interface n'en affiche que l'hô
 | Méthode | Route | Rôle |
 |---|---|---|
 | GET | `/api/dashboard?…filtres` | Météo, contributeurs, périmètres, KPIs, tendance 90 j, détections hebdo, éditeurs |
+| GET | `/api/news` | Actualité monde et France, par éditeur |
 | GET | `/api/cves?…filtres&sort=&dir=&page=&page_size=` | Liste paginée (tri : priority, cvss, epss, detected, published, sla, id, vendor, status) |
 | GET | `/api/cves/export.csv?…` | Export CSV (UTF-8, `;`, protégé contre l'injection de formules) |
 | GET / PATCH | `/api/cves/:id` | Fiche complète / statut, assignation, ajustements, note |
@@ -307,7 +324,7 @@ Pour partir de votre propre inventaire : page *Réglages* → *Modèle CSV*, com
 2. **Ticketing** : création automatique de tickets Jira / ServiceNow / GLPI depuis une règle, synchronisation bidirectionnelle du statut et de l'assigné, lien dans la fiche.
 3. **SIEM / SOAR** : export continu (syslog CEF, Splunk HEC, Sentinel), corrélation avec les détections (IoC KEV), enrichissement par la CTI interne.
 4. **Inventaire vivant** : connecteurs CMDB (l'import CSV existe), scanners (Tenable, Qualys, Rapid7, Wazuh, Defender TVM) et SBOM CycloneDX/SPDX via OSV pour les dépendances applicatives.
-5. **Sources** : avis CERT-FR (flux RSS/JSON), avis éditeurs (Microsoft MSRC CVRF, Cisco openVuln, Fortinet PSIRT, Palo Alto), CVE List V5 pour les CVE en attente d'analyse NVD, EUVD (ENISA), exploits publics (ExploitDB, Metasploit, Nuclei templates).
+5. **Sources** : avis éditeurs (Microsoft MSRC CVRF, Cisco openVuln, Fortinet PSIRT, Palo Alto), CVE List V5 pour les CVE en attente d'analyse NVD, EUVD (ENISA), exploits publics (ExploitDB, Metasploit, Nuclei templates).
 6. **Pilotage** : table d'instantanés quotidiens (météo exacte dans le temps), envoi planifié du rapport de direction, SLA par périmètre, exceptions/risques acceptés avec date d'expiration.
 7. **Exports** : XLSX, JSON, flux iCal des échéances SLA, API tokens pour la BI.
 8. **Scoring** : évaluations SSVC publiées par la CISA (Vulnrichment) à la place des estimations, CVSS environnemental par actif, pondérations ajustables dans l'interface, historique EPSS.
