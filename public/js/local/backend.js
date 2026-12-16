@@ -22,6 +22,7 @@ import { SOC_URL, analyze, cleanInfra, isSoc } from '/shared/soc.js';
 import { applyRows, infraOf, legacyRows, rowsOf } from '/shared/infra.js';
 import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from '/shared/soc-watch.js';
 import { saveFollow } from '/shared/soc-follow.js';
+import { cleanTool, saveTool } from '/shared/soc-ticket.js';
 import { visitState } from '/shared/visit.js';
 import { deliver } from './notify.js';
 
@@ -796,7 +797,7 @@ async function syncSoon() {
   syncQueued = false;
   await runSync(Object.keys(SOURCES)).catch((e) => console.error('[sync]', e));
 }
-const socState = () => ({ infra: socInfra(), rows: socRows(), controls: socSaved().controls, demo: db.settings.demo });
+const socState = () => ({ infra: socInfra(), rows: socRows(), controls: socSaved().controls, tool: cleanTool(db.settings.ticket_tool), demo: db.settings.demo });
 route('GET', '/api/soc', async () => ({ flux: await loadFlux(), ...socState(), watch: publicWatch(socWatch()) }));
 route('PUT', '/api/soc', async ({ body }) => {
   if (!Array.isArray(body.rows)) throw new HttpError(400, 'Description invalide');
@@ -816,7 +817,13 @@ route('PUT', '/api/soc/done', ({ body }) => {
   save();
   return { infra: socInfra() };
 });
-/** Responsable, échéance, risque accepté. */
+/** Outil de tickets : son adresse seulement, jamais de compte ni de clé. */
+route('PUT', '/api/soc/ticket-tool', ({ body }) => {
+  db.settings.ticket_tool = saveTool(body);
+  save();
+  return { tool: db.settings.ticket_tool };
+});
+/** Responsable, échéance, risque accepté, numéro de ticket. */
 route('PUT', '/api/soc/follow', async ({ body }) => {
   const flux = await loadFlux();
   if (!socInfra()) throw new HttpError(409, "Décrivez d'abord votre infrastructure.");

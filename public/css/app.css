@@ -626,6 +626,10 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .soc-bar label { display: flex; align-items: center; gap: 8px; }
 .soc-back { margin: 14px 0 0; padding: 10px 14px; background: var(--surface-2); border-left: 3px solid var(--bad-text); overflow-wrap: anywhere; }
 .form-grid .soc-back, .form-grid .note, .form-grid .muted { margin: 0; }
+.copy-field { display: flex; gap: 8px; }
+.copy-field input { flex: 1; min-width: 0; }
+.ticket-ref { padding-top: 14px; border-top: 1px solid var(--border); }
+#follow-form [hidden] { display: none; }
 .soc-accepted { list-style: none; margin: 0; padding: 0; }
 .soc-accepted li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; padding: 14px 0; border-top: 1px solid var(--border); }
 .soc-accepted li > div:first-child { flex: 1 1 380px; min-width: 0; overflow-wrap: anywhere; }

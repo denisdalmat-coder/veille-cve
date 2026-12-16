@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5uYwrfUwQCN+vHwgG+TPEMUBI/fxjKRUKq9oI58Q0EU='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kGUy6f2uTGqx/esGJ/ZH80umKucFN1byZoKNz/XO1c4='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Veille CVE, météo des menaces</title>
@@ -636,6 +636,10 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .soc-bar label { display: flex; align-items: center; gap: 8px; }
 .soc-back { margin: 14px 0 0; padding: 10px 14px; background: var(--surface-2); border-left: 3px solid var(--bad-text); overflow-wrap: anywhere; }
 .form-grid .soc-back, .form-grid .note, .form-grid .muted { margin: 0; }
+.copy-field { display: flex; gap: 8px; }
+.copy-field input { flex: 1; min-width: 0; }
+.ticket-ref { padding-top: 14px; border-top: 1px solid var(--border); }
+#follow-form [hidden] { display: none; }
 .soc-accepted { list-style: none; margin: 0; padding: 0; }
 .soc-accepted li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; padding: 14px 0; border-top: 1px solid var(--border); }
 .soc-accepted li > div:first-child { flex: 1 1 380px; min-width: 0; overflow-wrap: anywhere; }
@@ -3138,7 +3142,7 @@ return { NEWS_URL, NEWS_WINDOW, vendorKey, vendorName, slimCve, plainText, slimC
 // ---- src/shared/soc-follow.js
 __m["src/shared/soc-follow.js"] = (() => {
 /**
- * Suivi des alertes SOC : responsable, échéance, risque accepté.
+ * Suivi des alertes SOC : responsable, échéance, risque accepté, numéro de ticket.
  * Le suivi est gardé par CVE : il reste attaché à la faille même si le groupe « même correctif » change.
  *
  * Un risque accepté revient dans les alertes à sa date de fin, ou plus tôt si la faille s'aggrave :
@@ -3165,11 +3169,12 @@ function cleanFollow(raw) {
   for (const [id, f] of Object.entries(raw && typeof raw === 'object' ? raw : {}).slice(-3000)) {
     if (!/^CVE-\d{4}-\d{4,}$/.test(id) || !f || typeof f !== 'object') continue;
     const entry = { owner: short(f.owner, 80), due: isDay(f.due) ? f.due : '' };
+    if (short(f.ticket, 300)) entry.ticket = short(f.ticket, 300);
     const a = f.accept;
     if (a && isDay(a.until) && RANK[a.level]) {
       entry.accept = { reason: short(a.reason, 500), by: short(a.by, 80), at: isDay(a.at) ? a.at : '', until: a.until, level: a.level, exploited: a.exploited === true };
     }
-    if (entry.owner || entry.due || entry.accept) out[id] = entry;
+    if (entry.owner || entry.due || entry.ticket || entry.accept) out[id] = entry;
   }
   return out;
 }
@@ -3190,7 +3195,7 @@ function followOf(group, follow, today) {
   const states = list.map(({ f, x }) => ({ accept: f.accept, state: acceptState(f.accept, x, today) }));
   const pick = ['worse', 'expired', 'held'].map((s) => states.find((x) => x.state === s)).find(Boolean);
   return {
-    owner: list.map(({ f }) => f.owner).find(Boolean) ?? '', due, late: Boolean(due) && due < today,
+    owner: list.map(({ f }) => f.owner).find(Boolean) ?? '', ticket: list.map(({ f }) => f.ticket).find(Boolean) ?? '', due, late: Boolean(due) && due < today,
     accept: pick?.accept ?? null, back: pick && pick.state !== 'held' ? pick.state : null,
   };
 }
@@ -3214,14 +3219,15 @@ function saveFollow(follow, analysis, body, today = localDay()) {
     if (daysBetween(today, body.until) > MAX_DAYS) throw new HttpError(400, "Un risque s'accepte pour un an au plus.");
     each((f, x) => { f.accept = { reason, by, at: today, until: body.until, level: x.priority, exploited: Boolean(x.exploited) }; });
   } else if (body.action === 'resume') each((f) => { delete f.accept; });
+  else if (body.action === 'ticket') each((f) => { f.ticket = short(body.ref, 300); });
   else throw new HttpError(400, 'Action inconnue');
   return cleanFollow(next);
 }
 
 const long = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 /** « confiée à Équipe réseau, échéance le 18 décembre 2026 » ; vide sans suivi. */
-function followText({ owner, due, late }) {
-  return [owner && `confiée à ${owner}`, due && `échéance le ${long(due)}${late ? ' (dépassée)' : ''}`].filter(Boolean).join(', ');
+function followText({ owner, due, late, ticket }) {
+  return [owner && `confiée à ${owner}`, due && `échéance le ${long(due)}${late ? ' (dépassée)' : ''}`, ticket && `ticket ${ticket}`].filter(Boolean).join(', ');
 }
 const acceptText = (a) => `Accepté par ${a.by || 'une personne non précisée'}${a.at ? ` le ${long(a.at)}` : ''}, jusqu'au ${long(a.until)}. Motif : ${a.reason || 'non précisé'}`;
 
@@ -4040,6 +4046,110 @@ function socSummary(flux, infra, watch) {
 
 return { cleanWatch, rebase, planWatch, socEvent, runWatch, saveWatch, dropChannel, publicWatch, socSummary };
 })();
+// ---- src/shared/soc-ticket.js
+__m["src/shared/soc-ticket.js"] = (() => {
+/**
+ * Ticket créé à partir d'une alerte SOC. L'application n'a ni compte ni clé d'accès dans l'outil :
+ * elle ouvre son formulaire, rempli quand il le permet, et la personne valide elle-même.
+ *
+ *   GLPI 10 et plus : ticket.form.php lit `name` et `content` (interface technicien seulement)
+ *   ServiceNow      : incident.do?sys_id=-1&sysparm_query=champ=valeur^champ=valeur (documenté par l'éditeur)
+ *   Jira            : les liens de création remplis sont désactivés depuis la version 9, le texte est à coller
+ */
+const { HttpError } = __m["src/shared/model.js"];
+const { assetLine } = __m["src/shared/soc.js"];
+const { followText } = __m["src/shared/soc-follow.js"];
+
+const TICKET_TOOLS = {
+  glpi: { label: 'GLPI', fills: true, example: 'https://glpi.exemple.fr', ref: '1234' },
+  jira: { label: 'Jira', fills: false, example: 'https://exemple.atlassian.net', ref: 'SEC-123' },
+  servicenow: { label: 'ServiceNow', fills: true, example: 'https://exemple.service-now.com', ref: 'INC0012345' },
+  other: { label: 'Autre outil', fills: false, example: 'https://tickets.exemple.fr', ref: '1234' },
+};
+const MAX_TEXT = 1500; // au-delà, l'adresse risque d'être refusée par le serveur
+
+/** Adresse de base : ce qui suit (page ouverte, recherche) est retiré pour les outils connus. Vide si elle est inutilisable. */
+function baseUrl(tool, raw) {
+  let u;
+  try { u = new URL(String(raw ?? '').trim()); } catch { return ''; }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) return '';
+  if (tool === 'servicenow') return u.origin;
+  let path = u.pathname;
+  if (tool === 'glpi') path = path.replace(/\/(front\/.*|index\.php|Helpdesk|ServiceCatalog)$/i, '');
+  if (tool === 'jira') path = path.replace(/\/(browse|secure|projects|issues|jira\/(software|core|servicedesk|your-work|for-you|dashboards|projects|people))(\/.*)?$/, '');
+  return (u.origin + path).replace(/\/+$/, '').slice(0, 300);
+}
+
+/** Réglage enregistré ; null s'il est absent ou illisible (sauvegarde importée, par exemple). */
+function cleanTool(raw) {
+  if (!raw || typeof raw !== 'object' || !Object.hasOwn(TICKET_TOOLS, raw.tool)) return null;
+  const url = baseUrl(raw.tool, raw.url);
+  return url || raw.tool === 'other' ? { tool: raw.tool, url, fill: raw.fill !== false } : null;
+}
+function saveTool(body) {
+  if (!Object.hasOwn(TICKET_TOOLS, body?.tool ?? '')) throw new HttpError(400, 'Choisissez un outil.');
+  const tool = cleanTool(body);
+  if (!tool || (String(body.url ?? '').trim() && !tool.url)) throw new HttpError(400, `Indiquez l'adresse complète, par exemple ${TICKET_TOOLS[body.tool].example}`);
+  return tool;
+}
+
+const ticketTitle = (a) => `[${a.priority}] ${a.id} : ${a.title}`.slice(0, 160);
+
+/** Description en texte simple : aucun outil n'affiche le même balisage. */
+function ticketText(a) {
+  const follow = followText({ ...a.follow, ticket: '' });
+  return [
+    `Priorité : ${a.priority}, score ${a.score.total} sur 100`,
+    `Équipements : ${assetLine(a)}`,
+    follow ? `Suivi : ${follow}` : null,
+    '', `Menace : ${a.analysis}`,
+    '', `Action : ${a.action}`,
+    a.also.length > 0 && `\nRéglées par le même correctif : ${a.also.map((x) => x.id).join(', ')}`,
+    '', `Chasse : ${a.hunt}`, a.spl,
+    '', `Fiche : https://nvd.nist.gov/vuln/detail/${a.id}`,
+    a.fr?.url && `CERT-FR : ${a.fr.url}`,
+  ].filter((x) => x === '' || x).join('\n');
+}
+
+const cut = (s) => (s.length > MAX_TEXT ? `${s.slice(0, MAX_TEXT).replace(/\s+\S*$/, '')}…` : s);
+const html = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+
+/** Adresse à ouvrir pour créer le ticket ; vide si l'outil n'a pas d'adresse. */
+function createUrl(tool, title, text) {
+  if (!tool?.url) return '';
+  if (tool.tool === 'glpi') {
+    const q = new URLSearchParams({ name: title, ...(tool.fill ? { content: html(cut(text)) } : {}) });
+    return `${tool.url}/front/ticket.form.php?${q}`;
+  }
+  if (tool.tool === 'servicenow') {
+    const value = (s) => encodeURIComponent(s.replace(/\^/g, ' ')); // ^ sépare les champs
+    const query = `short_description=${value(title)}${tool.fill ? `^description=${value(cut(text))}` : ''}`;
+    return `${tool.url}/nav_to.do?uri=${encodeURIComponent(`incident.do?sys_id=-1&sysparm_query=${query}`)}`;
+  }
+  return tool.url;
+}
+
+/** Numéro tiré d'une adresse collée, ou saisie telle quelle. */
+function readRef(tool, raw) {
+  const s = String(raw ?? '').trim();
+  if (!/^https?:/i.test(s)) return tool?.tool === 'glpi' ? s.replace(/^#\s*/, '') : s;
+  if (!tool?.url || !s.startsWith(tool.url)) return s;
+  const found = { glpi: /ticket\.form\.php\?(?:.*&)?id=(\d+)/, jira: /\/browse\/([A-Z][A-Z0-9_]*-\d+)/i, servicenow: /number(?:=|%3D|%253D)([A-Z]+\d+)/i }[tool.tool]?.exec(s);
+  return found ? found[1] : s;
+}
+
+/** Lien vers le ticket ; vide si le numéro ne permet pas de le construire. */
+function ticketUrl(tool, ref) {
+  if (/^https?:\/\/[^\s"']+$/i.test(ref ?? '')) return ref;
+  if (!tool?.url || !ref) return '';
+  if (tool.tool === 'glpi' && /^\d+$/.test(ref)) return `${tool.url}/front/ticket.form.php?id=${ref}`;
+  if (tool.tool === 'jira' && /^[A-Z][A-Z0-9_]*-\d+$/i.test(ref)) return `${tool.url}/browse/${ref}`;
+  if (tool.tool === 'servicenow' && /^[A-Z]+\d+$/i.test(ref)) return `${tool.url}/nav_to.do?uri=${encodeURIComponent(`incident.do?sysparm_query=number=${ref}`)}`;
+  return '';
+}
+
+return { TICKET_TOOLS, cleanTool, saveTool, ticketTitle, ticketText, createUrl, readRef, ticketUrl };
+})();
 // ---- src/shared/visit.js
 __m["src/shared/visit.js"] = (() => {
 /**
@@ -4251,6 +4361,7 @@ const { SOC_URL, analyze, cleanInfra, isSoc } = __m["src/shared/soc.js"];
 const { applyRows, infraOf, legacyRows, rowsOf } = __m["src/shared/infra.js"];
 const { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } = __m["src/shared/soc-watch.js"];
 const { saveFollow } = __m["src/shared/soc-follow.js"];
+const { cleanTool, saveTool } = __m["src/shared/soc-ticket.js"];
 const { visitState } = __m["src/shared/visit.js"];
 const { deliver } = __m["public/js/local/notify.js"];
 
@@ -5025,7 +5136,7 @@ async function syncSoon() {
   syncQueued = false;
   await runSync(Object.keys(SOURCES)).catch((e) => console.error('[sync]', e));
 }
-const socState = () => ({ infra: socInfra(), rows: socRows(), controls: socSaved().controls, demo: db.settings.demo });
+const socState = () => ({ infra: socInfra(), rows: socRows(), controls: socSaved().controls, tool: cleanTool(db.settings.ticket_tool), demo: db.settings.demo });
 route('GET', '/api/soc', async () => ({ flux: await loadFlux(), ...socState(), watch: publicWatch(socWatch()) }));
 route('PUT', '/api/soc', async ({ body }) => {
   if (!Array.isArray(body.rows)) throw new HttpError(400, 'Description invalide');
@@ -5045,7 +5156,13 @@ route('PUT', '/api/soc/done', ({ body }) => {
   save();
   return { infra: socInfra() };
 });
-/** Responsable, échéance, risque accepté. */
+/** Outil de tickets : son adresse seulement, jamais de compte ni de clé. */
+route('PUT', '/api/soc/ticket-tool', ({ body }) => {
+  db.settings.ticket_tool = saveTool(body);
+  save();
+  return { tool: db.settings.ticket_tool };
+});
+/** Responsable, échéance, risque accepté, numéro de ticket. */
 route('PUT', '/api/soc/follow', async ({ body }) => {
   const flux = await loadFlux();
   if (!socInfra()) throw new HttpError(409, "Décrivez d'abord votre infrastructure.");
@@ -6025,6 +6142,7 @@ __m["public/js/soc.js"] = (() => {
 const { CONTROLS, EXAMPLE_INFRA, NOTHING, PRIORITIES, SOC_CRIT, SOC_EXPO, TECH, TECHS, analyze, assetLine, scoreLine, toMarkdown } = __m["src/shared/soc.js"];
 const { rowFor } = __m["src/shared/infra.js"];
 const { acceptText, addDays, daysBetween, followText, localDay } = __m["src/shared/soc-follow.js"];
+const { TICKET_TOOLS, createUrl, readRef, ticketText, ticketTitle, ticketUrl } = __m["src/shared/soc-ticket.js"];
 const { esc } = __m["public/js/charts.js"];
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -6040,7 +6158,7 @@ let ctx = null; // { api, toast, openReport, showView, refreshAll, onUrgent }
 let watch = null; // réglages de notification
 let focusId = null; // alerte à montrer, choisie depuis l'accueil
 let flux = null;
-let saved = null; // { infra, rows, controls, demo } : état enregistré
+let saved = null; // { infra, rows, controls, tool, demo } : état enregistré
 let draft = null; // { rows, removed, controls, touched } en cours de saisie ; null quand les alertes sont affichées
 let wantEdit = false; // arrivée depuis l'inventaire, pour modifier la liste
 let result = null;
@@ -6102,6 +6220,11 @@ function backHtml({ follow: { back, accept } }) {
   if (!back) return '';
   return `<p class="soc-back"><strong>${back === 'expired' ? `L'acceptation du risque a pris fin le ${day(accept.until)}.` : "La faille s'est aggravée depuis que le risque a été accepté."}</strong> ${esc(acceptText(accept))}</p>`;
 }
+const ticketHtml = (ref) => {
+  const url = ticketUrl(saved.tool, ref);
+  const text = esc(/^https?:/i.test(ref) ? ref.replace(/^https?:\/\//i, '') : ref);
+  return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
+};
 function slaHtml(a, done) {
   const { due, late } = a.follow;
   if (due && !done) return `<p class="soc-sla${late ? ' late' : ''}"><small>Échéance le ${day(due)}</small>${dueText(due)}</p>`;
@@ -6120,6 +6243,7 @@ function alertHtml(a, done = false) {
     ${done ? '' : backHtml(a)}
     <dl class="soc-facts">
       ${a.follow.owner ? `<dt>Suivi</dt><dd>Confiée à <strong>${esc(a.follow.owner)}</strong></dd>` : ''}
+      ${a.follow.ticket ? `<dt>Ticket</dt><dd>${ticketHtml(a.follow.ticket)}</dd>` : ''}
       <dt>Chez vous</dt><dd>${esc(assetLine(a))}</dd>
       <dt>Menace</dt><dd>${esc(a.analysis)}</dd>
       <dt>Action</dt><dd><strong>${esc(a.action)}</strong></dd>
@@ -6128,7 +6252,7 @@ function alertHtml(a, done = false) {
     <details class="more"><summary>Requête de chasse Splunk</summary><p>${esc(a.hunt)}</p><pre class="formula">${esc(a.spl)}</pre><button type="button" class="btn small" data-copy-spl>Copier la requête</button></details>
     <details class="more"><summary>Détail du score</summary><div class="breakdown soc-breakdown">${PARTS.map(([k, l, max]) => `<div class="bd-row"><span>${l}</span><span class="meter"><span style="width:${(a.score.parts[k] / max) * 100}%"></span></span><span class="v">${a.score.parts[k]} sur ${max}</span></div>`).join('')}</div>
       ${a.score.floor ? '<p class="note">Score relevé à 80 : faille exploitée, accessible depuis Internet et sans compte.</p>' : ''}<p class="note" lang="en">${esc(a.text)}</p>${a.ref ? `<p class="note">${link(a.ref, 'Bulletin de référence')}</p>` : ''}</details>
-    <div class="actions">${done ? '<button type="button" class="btn small" data-done="off">Remettre à traiter</button>' : `<button type="button" class="btn small" data-follow="assign">${a.follow.owner || a.follow.due ? 'Modifier le suivi' : 'Attribuer'}</button><button type="button" class="btn small" data-follow="accept">Accepter le risque</button><button type="button" class="btn small" data-done="on">Marquer comme traitée</button>`}</div>
+    <div class="actions">${done ? '<button type="button" class="btn small" data-done="off">Remettre à traiter</button>' : `<button type="button" class="btn small" data-follow="assign">${a.follow.owner || a.follow.due ? 'Modifier le suivi' : 'Attribuer'}</button><button type="button" class="btn small" data-follow="ticket">${a.follow.ticket ? 'Modifier le ticket' : 'Créer un ticket'}</button><button type="button" class="btn small" data-follow="accept">Accepter le risque</button><button type="button" class="btn small" data-done="on">Marquer comme traitée</button>`}</div>
   </li>`;
 }
 
@@ -6155,7 +6279,7 @@ function followBar() {
 function acceptedHtml() {
   if (!result.accepted.length) return '';
   return `<section class="card" id="soc-accepted"><header class="card-head"><h2>${plural(result.accepted.length, 'risque accepté', 'risques acceptés')}</h2><p class="muted">L'alerte revient après la date de fin, ou plus tôt si la faille s'aggrave</p></header>
-    <ul class="soc-accepted">${[...result.accepted].sort((a, b) => a.follow.accept.until.localeCompare(b.follow.accept.until)).map((a) => `<li data-id="${a.id}"><div><strong>${a.priority}, ${esc(a.title)}</strong><span class="cell-sub">${nvd(a.id)}${a.also.length ? `, et ${plural(a.also.length, 'autre faille', 'autres failles')} du même correctif` : ''}</span><p>${esc(acceptText(a.follow.accept))}</p></div>
+    <ul class="soc-accepted">${[...result.accepted].sort((a, b) => a.follow.accept.until.localeCompare(b.follow.accept.until)).map((a) => `<li data-id="${a.id}"><div><strong>${a.priority}, ${esc(a.title)}</strong><span class="cell-sub">${nvd(a.id)}${a.also.length ? `, et ${plural(a.also.length, 'autre faille', 'autres failles')} du même correctif` : ''}</span><p>${esc(acceptText(a.follow.accept))}</p>${a.follow.ticket ? `<p>Ticket ${ticketHtml(a.follow.ticket)}</p>` : ''}</div>
       <div class="actions"><button type="button" class="btn small" data-follow="accept">Modifier</button><button type="button" class="btn small" data-follow="resume">Ne plus accepter</button></div></li>`).join('')}</ul></section>`;
 }
 
@@ -6314,6 +6438,59 @@ async function sendFollow(body, message) {
   if (li) { li.tabIndex = -1; li.focus({ preventScroll: true }); }
 }
 
+/** Choix de l'outil, demandé une seule fois. */
+function toolForm(foot) {
+  const t = saved.tool ?? { tool: 'glpi', url: '', fill: true };
+  return `<h2 id="follow-title" class="full">Votre outil de tickets</h2>
+    <p class="full muted">L'application ouvre cet outil, vous validez le ticket vous-même. Elle ne demande ni mot de passe ni clé d'accès.</p>
+    <label>Outil<select name="tool">${Object.entries(TICKET_TOOLS).map(([k, x]) => `<option value="${k}" ${k === t.tool ? 'selected' : ''}>${x.label}</option>`).join('')}</select></label>
+    <label>Adresse<input name="url" type="url" maxlength="300" value="${esc(t.url)}" placeholder="${TICKET_TOOLS[t.tool].example}"></label>
+    <label class="checkline full" data-fill><input type="checkbox" name="fill" ${t.fill ? 'checked' : ''}> Remplir aussi la description</label>
+    <p class="full note" data-tool-note></p>${foot}`;
+}
+function toolNote() {
+  const f = $('#follow-form');
+  const key = f.tool.value;
+  f.url.placeholder = TICKET_TOOLS[key].example;
+  f.querySelector('[data-fill]').hidden = !TICKET_TOOLS[key].fills;
+  f.querySelector('[data-tool-note]').textContent = TICKET_TOOLS[key].fills
+    ? "La description passe par l'adresse de la page : le nom de vos équipements reste alors dans l'historique du navigateur et les journaux du serveur. Décochez pour la coller vous-même."
+    : key === 'jira' ? 'Jira ne permet plus de remplir un ticket par un lien. Le texte sera copié, prêt à coller.' : "Le texte sera copié, prêt à coller. Sans adresse, il n'y aura rien à ouvrir.";
+}
+
+function ticketForm(a, head, foot) {
+  const t = saved.tool;
+  const { label, fills, ref } = TICKET_TOOLS[t.tool];
+  const name = t.tool === 'other' ? 'votre outil' : label;
+  const title = ticketTitle(a);
+  const text = ticketText(a);
+  const url = createUrl(t, title, text);
+  const how = !url ? 'Copiez le titre et la description dans votre outil.'
+    : !fills ? `La description est copiée à l'ouverture de ${name}. Créez le ticket, puis collez-la.`
+      : t.fill ? `${name} s'ouvre avec le ticket rempli. Une longue description peut être coupée : le texte complet est aussi copié.`
+        : `${name} s'ouvre avec le titre rempli. La description est copiée, prête à coller.`;
+  return `${head}
+    <label class="full">Titre<span class="copy-field"><input name="title" value="${esc(title)}" readonly><button type="button" class="btn" data-copy-field="title">Copier</button></span></label>
+    <label class="full">Description<textarea name="text" rows="7" readonly>${esc(text)}</textarea></label>
+    <p class="full note">${how}</p>
+    <div class="actions full">${url ? `<a class="btn primary" data-start data-open-tool href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ouvrir ${name}</a>` : ''}<button type="button" class="btn" data-copy-field="text">Copier la description</button><button type="button" class="link" data-change-tool>Changer d'outil</button></div>
+    <label class="full ticket-ref">Numéro du ticket, une fois créé<input name="ref" value="${esc(a.follow.ticket)}" maxlength="300" placeholder="${ref}, ou l'adresse du ticket" autocomplete="off"></label>
+    ${foot('Enregistrer le numéro').replace('btn primary', url ? 'btn' : 'btn primary')}`;
+}
+
+/** Le message habituel passerait derrière la fenêtre : la réponse s'affiche sur le bouton. */
+async function copyFrom(field, button) {
+  const label = button.dataset.label ??= button.textContent;
+  let ok = true;
+  try { await navigator.clipboard.writeText(field.value); } catch { // serveur interne en http, ou accès refusé
+    field.focus();
+    field.select();
+    ok = document.execCommand('copy');
+  }
+  button.textContent = ok ? 'Copié' : 'Faites Ctrl+C';
+  setTimeout(() => { button.textContent = label; }, 2500);
+}
+
 function openFollow(a, action) {
   followId = a.id;
   const today = localDay();
@@ -6322,8 +6499,11 @@ function openFollow(a, action) {
   const head = (title) => `<h2 id="follow-title" class="full">${title}</h2><p class="full muted">${esc(a.title)}, ${esc(a.id)}.${also}</p>`;
   const foot = (label) => `<p class="form-error full" role="alert"></p><div class="dialog-actions full"><button type="button" class="btn ghost" data-close>Annuler</button><button type="submit" class="btn primary">${label}</button></div>`;
   const f = $('#follow-form');
+  if (action === 'ticket' && !saved.tool) action = 'tool';
   f.dataset.action = action;
-  f.innerHTML = action === 'assign'
+  if (action === 'tool') f.innerHTML = toolForm(foot(saved.tool ? 'Enregistrer' : 'Continuer'));
+  else if (action === 'ticket') f.innerHTML = ticketForm(a, head(a.follow.ticket ? 'Ticket de l\'alerte' : 'Créer un ticket'), foot);
+  else f.innerHTML = action === 'assign'
     ? `${head('Suivi de l\'alerte')}
       <label>Responsable<input name="owner" value="${esc(owner)}" maxlength="80" list="follow-owners" placeholder="Équipe ou personne"></label>
       <datalist id="follow-owners">${ownersOf().map((o) => `<option value="${esc(o)}">`).join('')}</datalist>
@@ -6335,8 +6515,8 @@ function openFollow(a, action) {
       <label>Décision prise par<input name="by" maxlength="80" value="${esc(accept?.by ?? '')}" placeholder="Nom ou fonction"></label>
       <label>Jusqu'au<input name="until" type="date" min="${addDays(today, 1)}" max="${addDays(today, 366)}" value="${accept && !back ? accept.until : addDays(today, a.priority === 'P1' ? 30 : 90)}"></label>
       <p class="full note">L'alerte quitte la liste. Elle revient après cette date, ou plus tôt si sa priorité monte ou si des attaques apparaissent.</p>${foot('Accepter le risque')}`;
-  $('#follow-dialog').showModal();
-  f.querySelector('input, textarea').focus();
+  if (!$('#follow-dialog').open) $('#follow-dialog').showModal();
+  (f.querySelector('[data-start]') ?? f.querySelector('input, textarea, select')).focus();
 }
 
 /** Ouvre l'analyse sur une alerte précise. */
@@ -6364,17 +6544,37 @@ function bindSoc(deps) {
   $('#soc-edit').addEventListener('click', () => { if (!saved) return; draft = newDraft(); render(); window.scrollTo({ top: 0 }); });
   $('#soc-copy').addEventListener('click', () => { if (result) copy(toMarkdown(result.alerts), 'Alertes copiées, prêtes à coller dans un ticket.'); });
   $('#soc-report').addEventListener('click', () => { if (result) ctx.openReport(reportHtml()); });
-  $('#follow-form').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) $('#follow-dialog').close(); });
+  $('#follow-form').addEventListener('click', (e) => {
+    const f = e.currentTarget;
+    const copyField = e.target.closest('[data-copy-field]')?.dataset.copyField;
+    if (e.target.closest('[data-close]')) $('#follow-dialog').close();
+    else if (copyField) copyFrom(f.elements[copyField], e.target);
+    else if (e.target.closest('[data-open-tool]')) copyFrom(f.elements.text, f.querySelector('[data-copy-field="text"]'));
+    else if (e.target.closest('[data-change-tool]')) { openFollow(findAlert(followId), 'tool'); toolNote(); }
+  });
+  $('#follow-form').addEventListener('change', (e) => { if (e.target.name === 'tool') toolNote(); });
   $('#follow-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
     const { action } = f.dataset;
     // Une date incomplète est vide pour le navigateur : ne pas l'effacer en silence
-    if (f.querySelector('[type="date"]').validity.badInput) { f.querySelector('.form-error').textContent = 'Complétez la date.'; return; }
+    if (f.querySelector('[type="date"]')?.validity.badInput) { f.querySelector('.form-error').textContent = 'Complétez la date.'; return; }
     const body = { id: followId, action, ...Object.fromEntries(new FormData(f)) };
     const btn = f.querySelector('[type="submit"]');
     btn.disabled = true;
     try {
+      if (action === 'tool') {
+        saved.tool = (await ctx.api('/api/soc/ticket-tool', { method: 'PUT', body: { tool: body.tool, url: body.url, fill: f.fill.checked } })).tool;
+        render();
+        openFollow(findAlert(followId), 'ticket');
+        return;
+      }
+      if (action === 'ticket') {
+        const ref = readRef(saved.tool, body.ref);
+        await sendFollow({ id: followId, action, ref }, ref ? `Ticket ${ref.slice(0, 40)} noté sur l'alerte.` : `Plus de ticket noté sur ${followId}.`);
+        $('#follow-dialog').close();
+        return;
+      }
       await sendFollow(body, action === 'accept' ? `Risque accepté pour ${followId}.` : `Suivi de ${followId} enregistré.`);
       $('#follow-dialog').close();
     } catch (err) { f.querySelector('.form-error').textContent = err.message; } finally { btn.disabled = false; }
@@ -6411,7 +6611,7 @@ function bindSoc(deps) {
       copy(b.parentElement.querySelector('pre').textContent, 'Requête copiée.');
     } else if (b.dataset.follow) {
       const a = findAlert(b.closest('[data-id]').dataset.id);
-      if (b.dataset.follow !== 'resume') { openFollow(a, b.dataset.follow); return; }
+      if (b.dataset.follow !== 'resume') { openFollow(a, b.dataset.follow); if ($('#follow-form').dataset.action === 'tool') toolNote(); return; }
       try { await sendFollow({ id: a.id, action: 'resume' }, `${a.id} est de nouveau à traiter.`); } catch (err) { ctx.toast(err.message); }
     } else if (b.dataset.done) {
       const { id } = b.closest('[data-id]').dataset;

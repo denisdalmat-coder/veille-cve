@@ -101,6 +101,10 @@ async function scenario(call, imported) {
   assert.equal((await call('/api/soc/follow', 'PUT', { id: next.id, action: 'assign', owner: 'Réseau', due: '2020-01-01' })).infra.follow[next.id].owner, 'Réseau');
   assert.equal((await call('/api/soc/summary')).late, 1);
   await assert.rejects(call('/api/soc/follow', 'PUT', { id: next.id, action: 'accept' }), /pourquoi/);
+  assert.equal((await call('/api/soc')).tool, null);
+  await call('/api/soc/ticket-tool', 'PUT', { tool: 'glpi', url: 'https://glpi.exemple.fr/front/central.php' });
+  assert.deepEqual((await call('/api/soc')).tool, { tool: 'glpi', url: 'https://glpi.exemple.fr', fill: true });
+  assert.equal((await call('/api/soc/follow', 'PUT', { id: next.id, action: 'ticket', ref: '42' })).infra.follow[next.id].ticket, '42');
   // Retrait depuis le formulaire : l'inventaire suit, le suivi est conservé
   s = await call('/api/soc', 'PUT', { rows: s.rows, removed: ['vc'], controls: s.controls });
   assert.deepEqual((await call('/api/meta')).assets.map((a) => a.id).sort(), ['soc:fortigate', 'soc:iis']);

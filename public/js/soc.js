@@ -4,6 +4,7 @@ import {
 } from '/shared/soc.js';
 import { rowFor } from '/shared/infra.js';
 import { acceptText, addDays, daysBetween, followText, localDay } from '/shared/soc-follow.js';
+import { TICKET_TOOLS, createUrl, readRef, ticketText, ticketTitle, ticketUrl } from '/shared/soc-ticket.js';
 import { esc } from './charts.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -19,7 +20,7 @@ let ctx = null; // { api, toast, openReport, showView, refreshAll, onUrgent }
 let watch = null; // réglages de notification
 let focusId = null; // alerte à montrer, choisie depuis l'accueil
 let flux = null;
-let saved = null; // { infra, rows, controls, demo } : état enregistré
+let saved = null; // { infra, rows, controls, tool, demo } : état enregistré
 let draft = null; // { rows, removed, controls, touched } en cours de saisie ; null quand les alertes sont affichées
 let wantEdit = false; // arrivée depuis l'inventaire, pour modifier la liste
 let result = null;
@@ -81,6 +82,11 @@ function backHtml({ follow: { back, accept } }) {
   if (!back) return '';
   return `<p class="soc-back"><strong>${back === 'expired' ? `L'acceptation du risque a pris fin le ${day(accept.until)}.` : "La faille s'est aggravée depuis que le risque a été accepté."}</strong> ${esc(acceptText(accept))}</p>`;
 }
+const ticketHtml = (ref) => {
+  const url = ticketUrl(saved.tool, ref);
+  const text = esc(/^https?:/i.test(ref) ? ref.replace(/^https?:\/\//i, '') : ref);
+  return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
+};
 function slaHtml(a, done) {
   const { due, late } = a.follow;
   if (due && !done) return `<p class="soc-sla${late ? ' late' : ''}"><small>Échéance le ${day(due)}</small>${dueText(due)}</p>`;
@@ -99,6 +105,7 @@ function alertHtml(a, done = false) {
     ${done ? '' : backHtml(a)}
     <dl class="soc-facts">
       ${a.follow.owner ? `<dt>Suivi</dt><dd>Confiée à <strong>${esc(a.follow.owner)}</strong></dd>` : ''}
+      ${a.follow.ticket ? `<dt>Ticket</dt><dd>${ticketHtml(a.follow.ticket)}</dd>` : ''}
       <dt>Chez vous</dt><dd>${esc(assetLine(a))}</dd>
       <dt>Menace</dt><dd>${esc(a.analysis)}</dd>
       <dt>Action</dt><dd><strong>${esc(a.action)}</strong></dd>
@@ -107,7 +114,7 @@ function alertHtml(a, done = false) {
     <details class="more"><summary>Requête de chasse Splunk</summary><p>${esc(a.hunt)}</p><pre class="formula">${esc(a.spl)}</pre><button type="button" class="btn small" data-copy-spl>Copier la requête</button></details>
     <details class="more"><summary>Détail du score</summary><div class="breakdown soc-breakdown">${PARTS.map(([k, l, max]) => `<div class="bd-row"><span>${l}</span><span class="meter"><span style="width:${(a.score.parts[k] / max) * 100}%"></span></span><span class="v">${a.score.parts[k]} sur ${max}</span></div>`).join('')}</div>
       ${a.score.floor ? '<p class="note">Score relevé à 80 : faille exploitée, accessible depuis Internet et sans compte.</p>' : ''}<p class="note" lang="en">${esc(a.text)}</p>${a.ref ? `<p class="note">${link(a.ref, 'Bulletin de référence')}</p>` : ''}</details>
-    <div class="actions">${done ? '<button type="button" class="btn small" data-done="off">Remettre à traiter</button>' : `<button type="button" class="btn small" data-follow="assign">${a.follow.owner || a.follow.due ? 'Modifier le suivi' : 'Attribuer'}</button><button type="button" class="btn small" data-follow="accept">Accepter le risque</button><button type="button" class="btn small" data-done="on">Marquer comme traitée</button>`}</div>
+    <div class="actions">${done ? '<button type="button" class="btn small" data-done="off">Remettre à traiter</button>' : `<button type="button" class="btn small" data-follow="assign">${a.follow.owner || a.follow.due ? 'Modifier le suivi' : 'Attribuer'}</button><button type="button" class="btn small" data-follow="ticket">${a.follow.ticket ? 'Modifier le ticket' : 'Créer un ticket'}</button><button type="button" class="btn small" data-follow="accept">Accepter le risque</button><button type="button" class="btn small" data-done="on">Marquer comme traitée</button>`}</div>
   </li>`;
 }
 
@@ -134,7 +141,7 @@ function followBar() {
 function acceptedHtml() {
   if (!result.accepted.length) return '';
   return `<section class="card" id="soc-accepted"><header class="card-head"><h2>${plural(result.accepted.length, 'risque accepté', 'risques acceptés')}</h2><p class="muted">L'alerte revient après la date de fin, ou plus tôt si la faille s'aggrave</p></header>
-    <ul class="soc-accepted">${[...result.accepted].sort((a, b) => a.follow.accept.until.localeCompare(b.follow.accept.until)).map((a) => `<li data-id="${a.id}"><div><strong>${a.priority}, ${esc(a.title)}</strong><span class="cell-sub">${nvd(a.id)}${a.also.length ? `, et ${plural(a.also.length, 'autre faille', 'autres failles')} du même correctif` : ''}</span><p>${esc(acceptText(a.follow.accept))}</p></div>
+    <ul class="soc-accepted">${[...result.accepted].sort((a, b) => a.follow.accept.until.localeCompare(b.follow.accept.until)).map((a) => `<li data-id="${a.id}"><div><strong>${a.priority}, ${esc(a.title)}</strong><span class="cell-sub">${nvd(a.id)}${a.also.length ? `, et ${plural(a.also.length, 'autre faille', 'autres failles')} du même correctif` : ''}</span><p>${esc(acceptText(a.follow.accept))}</p>${a.follow.ticket ? `<p>Ticket ${ticketHtml(a.follow.ticket)}</p>` : ''}</div>
       <div class="actions"><button type="button" class="btn small" data-follow="accept">Modifier</button><button type="button" class="btn small" data-follow="resume">Ne plus accepter</button></div></li>`).join('')}</ul></section>`;
 }
 
@@ -293,6 +300,59 @@ async function sendFollow(body, message) {
   if (li) { li.tabIndex = -1; li.focus({ preventScroll: true }); }
 }
 
+/** Choix de l'outil, demandé une seule fois. */
+function toolForm(foot) {
+  const t = saved.tool ?? { tool: 'glpi', url: '', fill: true };
+  return `<h2 id="follow-title" class="full">Votre outil de tickets</h2>
+    <p class="full muted">L'application ouvre cet outil, vous validez le ticket vous-même. Elle ne demande ni mot de passe ni clé d'accès.</p>
+    <label>Outil<select name="tool">${Object.entries(TICKET_TOOLS).map(([k, x]) => `<option value="${k}" ${k === t.tool ? 'selected' : ''}>${x.label}</option>`).join('')}</select></label>
+    <label>Adresse<input name="url" type="url" maxlength="300" value="${esc(t.url)}" placeholder="${TICKET_TOOLS[t.tool].example}"></label>
+    <label class="checkline full" data-fill><input type="checkbox" name="fill" ${t.fill ? 'checked' : ''}> Remplir aussi la description</label>
+    <p class="full note" data-tool-note></p>${foot}`;
+}
+function toolNote() {
+  const f = $('#follow-form');
+  const key = f.tool.value;
+  f.url.placeholder = TICKET_TOOLS[key].example;
+  f.querySelector('[data-fill]').hidden = !TICKET_TOOLS[key].fills;
+  f.querySelector('[data-tool-note]').textContent = TICKET_TOOLS[key].fills
+    ? "La description passe par l'adresse de la page : le nom de vos équipements reste alors dans l'historique du navigateur et les journaux du serveur. Décochez pour la coller vous-même."
+    : key === 'jira' ? 'Jira ne permet plus de remplir un ticket par un lien. Le texte sera copié, prêt à coller.' : "Le texte sera copié, prêt à coller. Sans adresse, il n'y aura rien à ouvrir.";
+}
+
+function ticketForm(a, head, foot) {
+  const t = saved.tool;
+  const { label, fills, ref } = TICKET_TOOLS[t.tool];
+  const name = t.tool === 'other' ? 'votre outil' : label;
+  const title = ticketTitle(a);
+  const text = ticketText(a);
+  const url = createUrl(t, title, text);
+  const how = !url ? 'Copiez le titre et la description dans votre outil.'
+    : !fills ? `La description est copiée à l'ouverture de ${name}. Créez le ticket, puis collez-la.`
+      : t.fill ? `${name} s'ouvre avec le ticket rempli. Une longue description peut être coupée : le texte complet est aussi copié.`
+        : `${name} s'ouvre avec le titre rempli. La description est copiée, prête à coller.`;
+  return `${head}
+    <label class="full">Titre<span class="copy-field"><input name="title" value="${esc(title)}" readonly><button type="button" class="btn" data-copy-field="title">Copier</button></span></label>
+    <label class="full">Description<textarea name="text" rows="7" readonly>${esc(text)}</textarea></label>
+    <p class="full note">${how}</p>
+    <div class="actions full">${url ? `<a class="btn primary" data-start data-open-tool href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ouvrir ${name}</a>` : ''}<button type="button" class="btn" data-copy-field="text">Copier la description</button><button type="button" class="link" data-change-tool>Changer d'outil</button></div>
+    <label class="full ticket-ref">Numéro du ticket, une fois créé<input name="ref" value="${esc(a.follow.ticket)}" maxlength="300" placeholder="${ref}, ou l'adresse du ticket" autocomplete="off"></label>
+    ${foot('Enregistrer le numéro').replace('btn primary', url ? 'btn' : 'btn primary')}`;
+}
+
+/** Le message habituel passerait derrière la fenêtre : la réponse s'affiche sur le bouton. */
+async function copyFrom(field, button) {
+  const label = button.dataset.label ??= button.textContent;
+  let ok = true;
+  try { await navigator.clipboard.writeText(field.value); } catch { // serveur interne en http, ou accès refusé
+    field.focus();
+    field.select();
+    ok = document.execCommand('copy');
+  }
+  button.textContent = ok ? 'Copié' : 'Faites Ctrl+C';
+  setTimeout(() => { button.textContent = label; }, 2500);
+}
+
 function openFollow(a, action) {
   followId = a.id;
   const today = localDay();
@@ -301,8 +361,11 @@ function openFollow(a, action) {
   const head = (title) => `<h2 id="follow-title" class="full">${title}</h2><p class="full muted">${esc(a.title)}, ${esc(a.id)}.${also}</p>`;
   const foot = (label) => `<p class="form-error full" role="alert"></p><div class="dialog-actions full"><button type="button" class="btn ghost" data-close>Annuler</button><button type="submit" class="btn primary">${label}</button></div>`;
   const f = $('#follow-form');
+  if (action === 'ticket' && !saved.tool) action = 'tool';
   f.dataset.action = action;
-  f.innerHTML = action === 'assign'
+  if (action === 'tool') f.innerHTML = toolForm(foot(saved.tool ? 'Enregistrer' : 'Continuer'));
+  else if (action === 'ticket') f.innerHTML = ticketForm(a, head(a.follow.ticket ? 'Ticket de l\'alerte' : 'Créer un ticket'), foot);
+  else f.innerHTML = action === 'assign'
     ? `${head('Suivi de l\'alerte')}
       <label>Responsable<input name="owner" value="${esc(owner)}" maxlength="80" list="follow-owners" placeholder="Équipe ou personne"></label>
       <datalist id="follow-owners">${ownersOf().map((o) => `<option value="${esc(o)}">`).join('')}</datalist>
@@ -314,8 +377,8 @@ function openFollow(a, action) {
       <label>Décision prise par<input name="by" maxlength="80" value="${esc(accept?.by ?? '')}" placeholder="Nom ou fonction"></label>
       <label>Jusqu'au<input name="until" type="date" min="${addDays(today, 1)}" max="${addDays(today, 366)}" value="${accept && !back ? accept.until : addDays(today, a.priority === 'P1' ? 30 : 90)}"></label>
       <p class="full note">L'alerte quitte la liste. Elle revient après cette date, ou plus tôt si sa priorité monte ou si des attaques apparaissent.</p>${foot('Accepter le risque')}`;
-  $('#follow-dialog').showModal();
-  f.querySelector('input, textarea').focus();
+  if (!$('#follow-dialog').open) $('#follow-dialog').showModal();
+  (f.querySelector('[data-start]') ?? f.querySelector('input, textarea, select')).focus();
 }
 
 /** Ouvre l'analyse sur une alerte précise. */
@@ -343,17 +406,37 @@ export function bindSoc(deps) {
   $('#soc-edit').addEventListener('click', () => { if (!saved) return; draft = newDraft(); render(); window.scrollTo({ top: 0 }); });
   $('#soc-copy').addEventListener('click', () => { if (result) copy(toMarkdown(result.alerts), 'Alertes copiées, prêtes à coller dans un ticket.'); });
   $('#soc-report').addEventListener('click', () => { if (result) ctx.openReport(reportHtml()); });
-  $('#follow-form').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) $('#follow-dialog').close(); });
+  $('#follow-form').addEventListener('click', (e) => {
+    const f = e.currentTarget;
+    const copyField = e.target.closest('[data-copy-field]')?.dataset.copyField;
+    if (e.target.closest('[data-close]')) $('#follow-dialog').close();
+    else if (copyField) copyFrom(f.elements[copyField], e.target);
+    else if (e.target.closest('[data-open-tool]')) copyFrom(f.elements.text, f.querySelector('[data-copy-field="text"]'));
+    else if (e.target.closest('[data-change-tool]')) { openFollow(findAlert(followId), 'tool'); toolNote(); }
+  });
+  $('#follow-form').addEventListener('change', (e) => { if (e.target.name === 'tool') toolNote(); });
   $('#follow-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
     const { action } = f.dataset;
     // Une date incomplète est vide pour le navigateur : ne pas l'effacer en silence
-    if (f.querySelector('[type="date"]').validity.badInput) { f.querySelector('.form-error').textContent = 'Complétez la date.'; return; }
+    if (f.querySelector('[type="date"]')?.validity.badInput) { f.querySelector('.form-error').textContent = 'Complétez la date.'; return; }
     const body = { id: followId, action, ...Object.fromEntries(new FormData(f)) };
     const btn = f.querySelector('[type="submit"]');
     btn.disabled = true;
     try {
+      if (action === 'tool') {
+        saved.tool = (await ctx.api('/api/soc/ticket-tool', { method: 'PUT', body: { tool: body.tool, url: body.url, fill: f.fill.checked } })).tool;
+        render();
+        openFollow(findAlert(followId), 'ticket');
+        return;
+      }
+      if (action === 'ticket') {
+        const ref = readRef(saved.tool, body.ref);
+        await sendFollow({ id: followId, action, ref }, ref ? `Ticket ${ref.slice(0, 40)} noté sur l'alerte.` : `Plus de ticket noté sur ${followId}.`);
+        $('#follow-dialog').close();
+        return;
+      }
       await sendFollow(body, action === 'accept' ? `Risque accepté pour ${followId}.` : `Suivi de ${followId} enregistré.`);
       $('#follow-dialog').close();
     } catch (err) { f.querySelector('.form-error').textContent = err.message; } finally { btn.disabled = false; }
@@ -390,7 +473,7 @@ export function bindSoc(deps) {
       copy(b.parentElement.querySelector('pre').textContent, 'Requête copiée.');
     } else if (b.dataset.follow) {
       const a = findAlert(b.closest('[data-id]').dataset.id);
-      if (b.dataset.follow !== 'resume') { openFollow(a, b.dataset.follow); return; }
+      if (b.dataset.follow !== 'resume') { openFollow(a, b.dataset.follow); if ($('#follow-form').dataset.action === 'tool') toolNote(); return; }
       try { await sendFollow({ id: a.id, action: 'resume' }, `${a.id} est de nouveau à traiter.`); } catch (err) { ctx.toast(err.message); }
     } else if (b.dataset.done) {
       const { id } = b.closest('[data-id]').dataset;

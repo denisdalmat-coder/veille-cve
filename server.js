@@ -18,6 +18,7 @@ import { SOC_URL, analyze, cleanInfra, isSoc } from './src/shared/soc.js';
 import { applyRows, infraOf, legacyRows, rowsOf } from './src/shared/infra.js';
 import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from './src/shared/soc-watch.js';
 import { saveFollow } from './src/shared/soc-follow.js';
+import { cleanTool, saveTool } from './src/shared/soc-ticket.js';
 import { visitState } from './src/shared/visit.js';
 
 const db = openDb(config.dbPath);
@@ -175,7 +176,7 @@ async function syncSoon() {
   syncQueued = false;
   await runSync(db).catch((e) => console.error('[sync]', e));
 }
-const socState = () => ({ infra: socInfra(), rows: socRows(), controls: socSaved().controls, demo: Boolean(getSetting(db, 'demo')) });
+const socState = () => ({ infra: socInfra(), rows: socRows(), controls: socSaved().controls, tool: cleanTool(getSetting(db, 'ticket_tool')), demo: Boolean(getSetting(db, 'demo')) });
 route('GET', '/api/soc', async () => ({ flux: await loadFlux(), ...socState(), watch: publicWatch(socWatch()) }));
 route('PUT', '/api/soc', async ({ req }) => {
   const body = await readJson(req);
@@ -197,7 +198,13 @@ route('PUT', '/api/soc/done', async ({ req }) => {
   saveSoc(cleanInfra(s));
   return { infra: socInfra() };
 });
-/** Responsable, échéance, risque accepté. */
+/** Outil de tickets : son adresse seulement, jamais de compte ni de clé. */
+route('PUT', '/api/soc/ticket-tool', async ({ req }) => {
+  const tool = saveTool(await readJson(req));
+  setSetting(db, 'ticket_tool', tool);
+  return { tool };
+});
+/** Responsable, échéance, risque accepté, numéro de ticket. */
 route('PUT', '/api/soc/follow', async ({ req }) => {
   const body = await readJson(req);
   const flux = await loadFlux();
