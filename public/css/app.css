@@ -573,6 +573,10 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .soc-other label { display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: var(--text-2); }
 .soc-assets td { vertical-align: middle; }
 .soc-assets input { width: 130px; }
+.soc-assets input[name="name"] { width: 100%; min-width: 170px; }
+.soc-assets input[name="version"] { width: 110px; }
+.soc-assets th, .soc-assets td { padding-left: 6px; padding-right: 6px; }
+.soc-row-actions .btn { display: block; width: 100%; padding: 4px 8px; text-align: left; }
 .soc-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
 .soc-controls .checkline { display: flex; align-items: center; gap: 10px; }
 .soc-controls input { flex: none; }
@@ -770,7 +774,8 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
   .soc-assets tr { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--border); }
   .soc-assets td { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; padding: 0; border: 0; }
   .soc-assets td::before { content: attr(data-label); color: var(--text-2); }
-  .soc-assets td:first-child, .soc-assets td:last-child { display: block; }
+  .soc-assets td:first-child, .soc-assets td:last-child { display: block; text-align: left; }
   .soc-assets td:first-child::before { content: none; }
-  .soc-assets input, .soc-assets select { width: 100%; }
+  .soc-assets input, .soc-assets select, .soc-assets input[name="version"] { width: 100%; }
+  .soc-row-actions .btn { display: inline-block; width: auto; }
 }

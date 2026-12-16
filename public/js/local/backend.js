@@ -19,6 +19,7 @@ import {
 } from '/shared/pc.js';
 import { NEWS_URL, isNews, newest } from '/shared/news.js';
 import { SOC_URL, cleanInfra, isSoc } from '/shared/soc.js';
+import { applyRows, infraOf, legacyRows, rowsOf } from '/shared/infra.js';
 import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from '/shared/soc-watch.js';
 import { deliver } from './notify.js';
 
@@ -166,18 +167,24 @@ async function seed() {
   save();
 }
 
-/** Retire uniquement les éléments fictifs : l'inventaire et les CVE ajoutés par l'utilisateur sont conservés. */
+/**
+ * Retire les équipements fictifs et les failles suivies à cause d'eux ou des mots-clés de la démonstration.
+ * Le reste est conservé, ainsi que les failles importées dont l'utilisateur s'est occupé.
+ */
 function clearDemo() {
   const data = globalThis.VEILLE_DATASET;
   if (!db.settings.demo || !data) { db.settings.demo = false; return; }
   const fake = new Set(data.assets.map((a) => a.id));
   db.assets = db.assets.filter((a) => !fake.has(a.id));
+  const sameWords = JSON.stringify(db.settings.watch_keywords) === JSON.stringify(data.settings?.watch_keywords ?? []);
+  const suspects = Object.keys(db.tracking).filter((id) => { const l = Object.keys(db.links[id] ?? {}); return l.length ? l.some((a) => fake.has(a)) : sameWords; });
   for (const links of Object.values(db.links)) for (const id of fake) delete links[id];
-  const gone = new Set(data.cves.map((c) => c.id).filter((id) => db.cves[id]?.source === 'sample' && !Object.keys(db.links[id] ?? {}).length));
+  const untouched = (id) => db.cves[id]?.source === 'sample' || (db.tracking[id].status === 'new' && !db.tracking[id].assignee);
+  const gone = new Set(suspects.filter((id) => !Object.keys(db.links[id] ?? {}).length && untouched(id)));
   for (const id of gone) { delete db.cves[id]; delete db.tracking[id]; delete db.links[id]; }
   db.activity = db.activity.filter((a) => !gone.has(a.cve_id));
   db.events = db.events.filter((e) => !gone.has(e.cve_id));
-  if (JSON.stringify(db.settings.watch_keywords) === JSON.stringify(data.settings?.watch_keywords ?? [])) db.settings.watch_keywords = [];
+  if (sameWords) db.settings.watch_keywords = [];
   db.settings.demo = false;
 }
 
@@ -316,13 +323,17 @@ function importAssets({ csv, mode = 'merge' }) {
   const removed = mode === 'replace' ? kept.length : 0;
   db.assets = mode === 'replace' ? [...pc, ...assets] : [...others, ...assets];
   if (mode === 'replace') for (const links of Object.values(db.links)) for (const a of kept) delete links[a.id];
-  let linked = 0;
-  for (const id of Object.keys(db.tracking)) {
-    const c = db.cves[id];
-    linked += linkAssets(id, assets.filter((a) => assetMatchesName(a, c.vendor, c.product)), 'import-inventaire').length;
-  }
-  save();
-  return { imported: assets.length, removed, linked, errors };
+  return { imported: assets.length, removed, linked: linkByName(assets), errors };
+}
+
+const linkByName = (assets) => Object.keys(db.tracking).reduce((n, id) => n + linkAssets(id, assets.filter((a) => assetMatchesName(a, db.cves[id].vendor, db.cves[id].product)), 'import-inventaire').length, 0);
+
+/** Écrit des équipements et en supprime d'autres (formulaire de l'analyse SOC). */
+function storeAssets(assets, removed = []) {
+  const replaced = new Set([...assets.map((a) => a.id), ...removed]);
+  db.assets = [...db.assets.filter((a) => !replaced.has(a.id)), ...assets];
+  for (const links of Object.values(db.links)) for (const id of removed) delete links[id];
+  linkByName(assets);
 }
 
 /* ------------------------------------------------------------------ */
@@ -711,9 +722,29 @@ async function loadFlux({ online = true } = {}) {
   if (!isSoc(fluxCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
   return fluxCache;
 }
-const socInfra = () => cleanInfra(db.settings.soc_infra);
+const socSaved = () => cleanInfra(db.settings.soc_infra ?? {});
+const saveSoc = ({ controls, done }) => { db.settings.soc_infra = { controls, done, shared: true }; };
+const socRows = () => rowsOf(sortedAssets(), new Set(db.settings.demo ? globalThis.VEILLE_DATASET?.assets.map((a) => a.id) : []));
+const socInfra = () => infraOf(socRows(), socSaved());
 const socWatch = () => cleanWatch(db.settings.soc_watch);
 const setWatch = (w) => { db.settings.soc_watch = w; save(); };
+/** Équipements, protections et suivi réunis. Ce que le changement fait apparaître n'est pas notifié. */
+async function changeInfra(change) {
+  const flux = await loadFlux({ online: false }).catch(() => null);
+  const before = socInfra();
+  const out = change();
+  if (flux) setWatch(rebase(flux, before, socInfra(), socWatch()));
+  save();
+  return out;
+}
+/** Jusqu'à la version 1.5, l'analyse SOC avait sa propre liste : elle rejoint l'inventaire. */
+async function migrateInfra() {
+  const raw = db.settings.soc_infra;
+  if (!raw || raw.shared) return;
+  const old = cleanInfra(raw);
+  const { save: list } = applyRows(db.assets, legacyRows(old, socRows()));
+  await changeInfra(() => { storeAssets(list); saveSoc(old); });
+}
 let watching = null;
 let watchedAt = 0;
 /** Compare le dernier relevé au précédent et prévient les canaux choisis. Un seul passage à la fois. */
@@ -733,15 +764,34 @@ function checkSoc() {
   })().finally(() => { watching = null; });
   return watching;
 }
-route('GET', '/api/soc', async () => ({ flux: await loadFlux(), infra: socInfra(), watch: publicWatch(socWatch()) }));
+let syncQueued = false;
+/** Cherche les failles des nouveaux équipements, après la mise à jour en cours s'il y en a une. */
+async function syncSoon() {
+  if (syncQueued) return;
+  syncQueued = true;
+  while (running || pcRun) await sleep(1000);
+  syncQueued = false;
+  await runSync(Object.keys(SOURCES)).catch((e) => console.error('[sync]', e));
+}
+const socState = () => ({ infra: socInfra(), rows: socRows(), controls: socSaved().controls, demo: db.settings.demo });
+route('GET', '/api/soc', async () => ({ flux: await loadFlux(), ...socState(), watch: publicWatch(socWatch()) }));
 route('PUT', '/api/soc', async ({ body }) => {
-  const infra = cleanInfra(body);
-  if (!infra) throw new HttpError(400, 'Description invalide');
-  const flux = await loadFlux({ online: false }).catch(() => null);
-  if (flux) db.settings.soc_watch = rebase(flux, socInfra(), infra, socWatch());
-  db.settings.soc_infra = infra;
+  if (!Array.isArray(body.rows)) throw new HttpError(400, 'Description invalide');
+  await changeInfra(() => {
+    clearDemo(); // de vrais équipements : les fictifs n'ont plus lieu d'être
+    const { save: list, removed } = applyRows(db.assets, body.rows, body.removed);
+    storeAssets(list, removed);
+    saveSoc({ ...socSaved(), controls: cleanInfra({ controls: body.controls }).controls });
+  });
+  if (db.settings.auto_sync) syncSoon();
+  return socState();
+});
+route('PUT', '/api/soc/done', ({ body }) => {
+  const s = socSaved();
+  for (const id of Array.isArray(body.ids) ? body.ids : []) { if (body.done) s.done[id] = nowIso().slice(0, 10); else delete s.done[id]; }
+  saveSoc(cleanInfra(s));
   save();
-  return { infra };
+  return { infra: socInfra() };
 });
 route('GET', '/api/soc/summary', async () => socSummary(await loadFlux(), socInfra(), socWatch()));
 route('PUT', '/api/soc/watch', ({ body }) => {
@@ -795,7 +845,7 @@ route('PUT', '/api/pc', async ({ body }) => {
   }
   return pcState();
 });
-route('POST', '/api/assets/import', ({ body }) => importAssets(body));
+route('POST', '/api/assets/import', ({ body }) => changeInfra(() => importAssets(body)));
 
 route('GET', '/api/rules', () => db.rules);
 const saveRule = ({ params, body }) => {
@@ -879,7 +929,7 @@ route('PUT', '/api/settings', ({ body }) => {
 });
 route('GET', '/api/backup', () => db);
 const idle = () => { if (running || pcRun) throw new HttpError(409, 'Attendez la fin de la mise à jour en cours'); };
-route('POST', '/api/restore', ({ body }) => { idle(); return restore(body); });
+route('POST', '/api/restore', async ({ body }) => { idle(); const r = restore(body); await migrateInfra(); return r; });
 route('POST', '/api/reset', async ({ body }) => {
   idle();
   if (body.mode === 'demo') { await seed(); return { reset: 'demo' }; }
@@ -911,6 +961,7 @@ async function start() {
     if (await agent('status')) { clearDemo(); save(); } // lancé pour ce PC : pas de données fictives
   }
   if (db.settings.defaults !== 2) Object.assign(db.settings, { auto_sync: true, defaults: 2 }); // mise à jour automatique activée par défaut
+  await migrateInfra();
   for (const r of db.runs) if (r.status === 'running') Object.assign(r, { status: 'error', error: 'Page fermée pendant la synchronisation', finished_at: nowIso() });
   // Plusieurs fenêtres ouvertes : une seule travaille en arrière-plan, les autres relisent ses résultats
   let leader = !globalThis.navigator?.locks;

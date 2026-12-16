@@ -5,7 +5,7 @@
  * « Nouvelle » = absente du dernier passage, ou passée à une priorité plus haute. Ce qui est déjà affiché
  * quand l'infrastructure est décrite ou modifiée n'est pas notifié : la personne vient de le voir.
  */
-import { analyze } from './soc.js';
+import { analyze, assetText } from './soc.js';
 import { HttpError, statusOf } from './model.js';
 
 const RANK = { P3: 1, P2: 2, P1: 3 };
@@ -63,7 +63,7 @@ export function socEvent(a) {
   return {
     cve_id: a.id, title: a.title, tier: TIER[a.priority], priority: a.score.total, ssvc: null, cvss: a.cvss, epss: a.epss,
     exploited: a.exploited, kev: Boolean(a.kev), exposure: ['external', 'internal', 'isolated'].find((e) => exposures.includes(e)) ?? null,
-    assets: a.assets.map((x) => `${x.label}${x.version ? ` ${x.version}` : ''}`),
+    assets: a.assets.map(assetText),
     rule_name: 'Analyse SOC', reasons: [`${a.priority}. ${a.action}`], soc: { priority: a.priority, sla: a.sla, also: a.also.map((x) => x.id) },
   };
 }
@@ -110,7 +110,7 @@ export const publicWatch = ({ seen, ...w }) => w;
 
 /** Ce que l'accueil affiche. */
 export function socSummary(flux, infra, watch) {
-  if (!infra || !(Object.keys(infra.techs).length + infra.others.length)) return { described: false, watch: publicWatch(watch) };
+  if (!infra) return { described: false, watch: publicWatch(watch) };
   const { alerts } = analyze(flux, infra);
   return {
     described: true, generated_at: flux.generated_at, watch: publicWatch(watch),

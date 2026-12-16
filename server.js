@@ -4,17 +4,18 @@ import path from 'node:path';
 import { config, ROOT } from './src/config.js';
 import { getSetting, openDb, parseJson, setSetting } from './src/db.js';
 import {
-  addNote, bulkUpdate, cveDetail, importAssets, loadAssets, loadEnriched, meta, refreshPriorities, updateTracking,
+  addNote, bulkUpdate, cveDetail, importAssets, loadAssets, loadEnriched, meta, refreshPriorities, storeAssets, updateTracking,
 } from './src/repository.js';
 import { HttpError, dashboardFor, exportCsv, listPage } from './src/shared/model.js';
 import {
   digestTick, evaluateRules, listAlertEvents, listChannels, listRules, publicChannel, saveChannel, saveRule, sendDigest, sendTo, testChannel,
 } from './src/alerts/engine.js';
 import { SOURCES, runSync, syncState } from './src/ingest/sync.js';
-import { isEmpty, seedDemo } from './src/seed.js';
+import { clearDemo, fictionalIds, isEmpty, seedDemo } from './src/seed.js';
 import { DEFAULT_SLA_DAYS } from './src/shared/scoring.js';
 import { NEWS_URL, isNews, newest } from './src/shared/news.js';
 import { SOC_URL, cleanInfra, isSoc } from './src/shared/soc.js';
+import { applyRows, infraOf, legacyRows, rowsOf } from './src/shared/infra.js';
 import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from './src/shared/soc-watch.js';
 
 const db = openDb(config.dbPath);
@@ -126,9 +127,28 @@ async function loadFlux({ online = true } = {}) {
   if (!isSoc(fluxCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
   return fluxCache;
 }
-const socInfra = () => cleanInfra(getSetting(db, 'soc_infra'));
+const socSaved = () => cleanInfra(getSetting(db, 'soc_infra') ?? {});
+const saveSoc = ({ controls, done }) => setSetting(db, 'soc_infra', { controls, done, shared: true });
+const socRows = () => rowsOf(loadAssets(db), fictionalIds(db));
+const socInfra = () => infraOf(socRows(), socSaved());
 const socWatch = () => cleanWatch(getSetting(db, 'soc_watch'));
 const setWatch = (w) => setSetting(db, 'soc_watch', w);
+/** Équipements, protections et suivi réunis. Ce que le changement fait apparaître n'est pas notifié. */
+async function changeInfra(change) {
+  const flux = await loadFlux({ online: false }).catch(() => null);
+  const before = socInfra();
+  const out = change();
+  if (flux) setWatch(rebase(flux, before, socInfra(), socWatch()));
+  return out;
+}
+/** Jusqu'à la version 1.5, l'analyse SOC avait sa propre liste : elle rejoint l'inventaire. */
+async function migrateInfra() {
+  const raw = getSetting(db, 'soc_infra');
+  if (!raw || raw.shared) return;
+  const old = cleanInfra(raw);
+  const { save } = applyRows(loadAssets(db), legacyRows(old, socRows()));
+  await changeInfra(() => { storeAssets(db, save); saveSoc(old); });
+}
 let watching = null;
 /** Compare le dernier relevé au précédent et prévient les canaux choisis. Un seul passage à la fois. */
 function checkSoc() {
@@ -139,14 +159,36 @@ function checkSoc() {
   })().finally(() => { watching = null; });
   return watching;
 }
-route('GET', '/api/soc', async () => ({ flux: await loadFlux(), infra: socInfra(), watch: publicWatch(socWatch()) }));
+let syncQueued = false;
+/** Cherche les failles des nouveaux équipements, après la mise à jour en cours s'il y en a une. */
+async function syncSoon() {
+  if (syncQueued) return;
+  syncQueued = true;
+  while (syncState().running) await new Promise((ok) => { setTimeout(ok, 1000); });
+  syncQueued = false;
+  await runSync(db).catch((e) => console.error('[sync]', e));
+}
+const socState = () => ({ infra: socInfra(), rows: socRows(), controls: socSaved().controls, demo: Boolean(getSetting(db, 'demo')) });
+route('GET', '/api/soc', async () => ({ flux: await loadFlux(), ...socState(), watch: publicWatch(socWatch()) }));
 route('PUT', '/api/soc', async ({ req }) => {
-  const infra = cleanInfra(await readJson(req));
-  if (!infra) throw new HttpError(400, 'Description invalide');
-  const flux = await loadFlux({ online: false }).catch(() => null);
-  if (flux) setWatch(rebase(flux, socInfra(), infra, socWatch()));
-  setSetting(db, 'soc_infra', infra);
-  return { infra };
+  const body = await readJson(req);
+  if (!Array.isArray(body.rows)) throw new HttpError(400, 'Description invalide');
+  await changeInfra(() => {
+    clearDemo(db); // de vrais équipements : les fictifs n'ont plus lieu d'être
+    const { save, removed } = applyRows(loadAssets(db), body.rows, body.removed);
+    storeAssets(db, save, removed);
+    saveSoc({ ...socSaved(), controls: cleanInfra({ controls: body.controls }).controls });
+  });
+  refreshPriorities(db);
+  if (config.autoSync) syncSoon();
+  return socState();
+});
+route('PUT', '/api/soc/done', async ({ req }) => {
+  const { ids, done } = await readJson(req);
+  const s = socSaved();
+  for (const id of Array.isArray(ids) ? ids : []) { if (done) s.done[id] = new Date().toISOString().slice(0, 10); else delete s.done[id]; }
+  saveSoc(cleanInfra(s));
+  return { infra: socInfra() };
 });
 route('GET', '/api/soc/summary', async () => socSummary(await loadFlux(), socInfra(), socWatch()));
 route('PUT', '/api/soc/watch', async ({ req }) => {
@@ -193,7 +235,8 @@ route('POST', '/api/cves/:id/notes', async ({ params, req }) => {
 
 route('GET', '/api/assets', () => loadAssets(db));
 route('POST', '/api/assets/import', async ({ req }) => {
-  const r = importAssets(db, await readJson(req));
+  const body = await readJson(req);
+  const r = await changeInfra(() => importAssets(db, body));
   refreshPriorities(db);
   return r;
 });
@@ -298,6 +341,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+await migrateInfra();
 server.listen(config.port, config.host, () => {
   console.log(`Veille CVE · météo des menaces → http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}`);
   console.log(`Base : ${config.dbPath}${config.autoSync ? ` · synchronisation auto toutes les ${config.syncIntervalMin} min` : ' · synchronisation auto désactivée (AUTO_SYNC=0)'}`);

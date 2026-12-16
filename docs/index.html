@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZLtXOCDX+klVGpM0BwoJpzmV+rw0E69f72MaoJbYFe8='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CMqGswTpaBNkPHuyaoRgF0HXnUZy9WlRcS1p0KGPT+I='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Veille CVE, météo des menaces</title>
@@ -583,6 +583,10 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .soc-other label { display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: var(--text-2); }
 .soc-assets td { vertical-align: middle; }
 .soc-assets input { width: 130px; }
+.soc-assets input[name="name"] { width: 100%; min-width: 170px; }
+.soc-assets input[name="version"] { width: 110px; }
+.soc-assets th, .soc-assets td { padding-left: 6px; padding-right: 6px; }
+.soc-row-actions .btn { display: block; width: 100%; padding: 4px 8px; text-align: left; }
 .soc-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
 .soc-controls .checkline { display: flex; align-items: center; gap: 10px; }
 .soc-controls input { flex: none; }
@@ -780,9 +784,10 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
   .soc-assets tr { display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--border); }
   .soc-assets td { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; padding: 0; border: 0; }
   .soc-assets td::before { content: attr(data-label); color: var(--text-2); }
-  .soc-assets td:first-child, .soc-assets td:last-child { display: block; }
+  .soc-assets td:first-child, .soc-assets td:last-child { display: block; text-align: left; }
   .soc-assets td:first-child::before { content: none; }
-  .soc-assets input, .soc-assets select { width: 100%; }
+  .soc-assets input, .soc-assets select, .soc-assets input[name="version"] { width: 100%; }
+  .soc-row-actions .btn { display: inline-block; width: auto; }
 }
 </style>
 </head>
@@ -813,7 +818,8 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 
   <main id="main">
     <div class="demo-banner" id="demo-banner" hidden>
-      <p><strong>Vous regardez une démonstration.</strong> Les failles sont réelles ; les équipements, les statuts et les dates sont fictifs. <span data-pc-only>Analysez votre PC pour les remplacer par vos données.</span></p>
+      <p><strong>Vous regardez une démonstration.</strong> Les failles sont réelles ; les équipements, les statuts et les dates sont fictifs. Décrivez votre infrastructure<span data-pc-only> ou analysez votre PC</span> pour les remplacer par vos données.</p>
+      <a class="btn small" href="#v=soc">Décrire mon infrastructure</a>
       <a class="btn small" href="#v=pc" data-pc-only>Analyser mon PC</a>
     </div>
 
@@ -1120,8 +1126,9 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
       </div>
       <section class="card">
         <header class="card-head row">
-          <div><h2>Inventaire des actifs</h2><p class="muted">Cliquez sur un actif pour voir ses vulnérabilités. L'import CSV ajoute ou met à jour les actifs ; la colonne CPE permet le rapprochement par version.</p></div>
+          <div><h2>Inventaire des actifs</h2><p class="muted">Cette liste sert à l'accueil, aux alertes et à l'analyse SOC. Cliquez sur un actif pour voir ses vulnérabilités. L'import CSV ajoute ou met à jour les actifs ; la colonne CPE ajoute à l'accueil toutes les failles de la version installée.</p></div>
           <div class="actions">
+            <button class="btn primary" type="button" id="btn-asset-edit">Modifier la liste</button>
             <button class="btn" type="button" id="btn-asset-template">Modèle CSV</button>
             <button class="btn" type="button" id="btn-asset-import">Importer un CSV…</button>
             <label class="checkline"><input type="checkbox" id="asset-replace"> Remplacer l'inventaire</label>
@@ -1165,6 +1172,8 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
         <li><strong>Garde-fous :</strong> le rouge exige au moins une CVE Critique ouverte et l'orange au moins une CVE Élevée ouverte ; sinon le niveau est plafonné au cran inférieur.</li>
       </ul>
 
+      <p>L'indice ne compte que les failles de la page « Vulnérabilités ». Si l'analyse SOC signale une alerte P1, l'accueil affiche au moins « Alerte forte », sans changer l'indice.</p>
+
       <h2>3. Décision SSVC</h2>
       <p>Chaque CVE reçoit aussi une décision <strong>SSVC</strong> selon l'arbre « CISA Coordinator » 2.0.3 : <strong>Act</strong> (agir immédiatement), <strong>Attend</strong> (prendre en charge plus vite que le cycle normal), <strong>Track*</strong> (suivre de près) ou <strong>Track</strong> (cycle normal). Elle complète le score et n'entre pas dans l'indice météo.</p>
       <p>L'arbre est officiel, mais ses entrées sont <strong>estimées automatiquement</strong> : exploitation (KEV ou preuve de concept), automatisable (attaque réseau, peu complexe, sans privilège ni interaction d'après le CVSS), impact technique total (confidentialité et intégrité élevées), impact sur la mission (criticité de l'actif : vital = fort, important ou inconnu = moyen, sinon faible).</p>
@@ -1174,7 +1183,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
       <p>Le <strong>score de protection</strong> est la moyenne pondérée des réglages vérifiables : conforme = 1, à améliorer = 0,5, à corriger = 0. Il ne tient pas compte des failles logicielles, présentées séparément. Les CVE d'un logiciel mis à jour ou désinstallé passent automatiquement à « Corrigé ».</p>
 
       <h2>5. Analyse SOC</h2>
-      <p>Les failles publiées depuis 30 jours et celles signalées comme exploitées depuis 90 jours sont croisées avec l'infrastructure que vous décrivez. Cette description reste sur votre poste. Le score est la somme de quatre critères :</p>
+      <p>Les failles publiées depuis 30 jours et celles signalées comme exploitées depuis 90 jours sont croisées avec votre inventaire, que vous pouvez remplir depuis cette page ou par un fichier CSV. Les logiciels de « Mon PC » n'y figurent pas : ils ont leur propre analyse, version par version. Si plusieurs machines ont le même produit, chacune est comparée avec sa version et la plus exposée fixe le score. Le score est la somme de quatre critères :</p>
       <table class="data-table">
         <thead><tr><th>Critère</th><th>Points</th><th>Calcul</th></tr></thead>
         <tbody>
@@ -3175,27 +3184,6 @@ function cleanInfra(raw) {
   return { techs, others, controls, done };
 }
 
-/** Propose des technologies à partir de l'inventaire déjà présent dans l'application. */
-function infraFromAssets(assets) {
-  const techs = {};
-  const rank = { external: 3, internal: 2, isolated: 1 };
-  for (const a of assets) {
-    const v = vendorKey(a.vendor);
-    const p = `${a.product ?? ''}`;
-    for (const t of TECHS) {
-      const hit = t.os === 'win' ? `${a.name} ${p} ${a.version ?? ''}`.includes(t.label) : t.os === 'ubuntu' ? /ubuntu/i.test(`${a.name} ${p}`) && `${a.name} ${p} ${a.version ?? ''}`.includes(t.label.slice(7))
-        : t.key === 'ad' ? /active directory/i.test(`${a.name} ${p}`) : t.match(v, p, p);
-      if (!hit) continue;
-      const cur = techs[t.key];
-      const crit = Math.max(2, Number(a.criticality) || 3, cur?.crit ?? 0);
-      const exp = cur && rank[cur.exp] >= (rank[a.exposure] ?? 0) ? cur.exp : a.exposure;
-      // Plusieurs versions en service : on laisse vide, pour ne rien écarter à tort
-      techs[t.key] = { crit, exp, version: cur && cur.version !== (a.version ?? '') ? '' : a.version ?? '' };
-    }
-  }
-  return techs;
-}
-
 /* ------------------------------ Versions ------------------------------ */
 
 const verTokens = (v) => String(v).toLowerCase().replace(/\s*\b(u|update)\s*(?=\d)/g, '.').match(/\d+|[a-z]+/g) ?? [];
@@ -3470,7 +3458,8 @@ function fixOf(c, hits, infra, latest) {
     if (waiting.length) return { key: `attente:${family}`, text: `surveiller le paquet Ubuntu ${family}, dont le correctif n'est pas encore publié, et l'installer dès sa sortie`, reboot: family === 'linux', wait: true };
   }
   if (hits[0].tech.os && c.p[0]?.[1] === 'Linux') return { key: 'noyau', text: 'installer le dernier noyau fourni par votre distribution', reboot: true };
-  const ranges = targets(h);
+  // Machines de versions différentes : la consigne doit couvrir toutes leurs branches
+  const ranges = [...new Set(hits.filter((x) => x.key === h.key).flatMap(targets))];
   const say = [...new Map(ranges.filter(usable).map((r) => [`${r[1]}/${r[2]}`, r])).values()].slice(0, 4);
   if (say.length) {
     const exact = say.filter((r) => !r[2]).map((r) => r[1].trim());
@@ -3527,14 +3516,17 @@ function hitsOf(c, infra) {
     const tech = TECH[key];
     // Canonical vérifie chaque faille pour ses propres paquets : son avis prime
     if (c.ubuntu?.[key]?.s === 'na') { out.push({ label: tech.label, version: '' }); continue; }
-    const v = tech.noVersion ? { status: 'maybe', range: null } : versionStatus(a.version, ranges);
-    (v.status === 'no' ? out : hits).push({ ...a, key, tech, label: tech.label, ranges, range: v.range, sure: v.status === 'yes', checkable: !tech.noVersion });
+    for (const u of a.units ?? [a]) {
+      const v = tech.noVersion ? { status: 'maybe', range: null } : versionStatus(u.version, ranges);
+      (v.status === 'no' ? out : hits).push({ ...u, key, tech, label: tech.label, ranges, range: v.range, sure: v.status === 'yes', checkable: !tech.noVersion });
+    }
   }
   for (const o of infra.others) {
-    const p = c.p.find(([v, name]) => { const x = low(name); const y = low(o.product); return vendorKey(v) === vendorKey(o.vendor) && (x.includes(y) || y.includes(x)); });
+    const y = low(o.product);
+    const p = c.p.find(([v, name]) => { const x = low(name); return x && y && (x.includes(y) || y.includes(x)) && vendorKey(v) === vendorKey(o.vendor); });
     if (!p) continue;
     const v = versionStatus(o.version, p[2]);
-    (v.status === 'no' ? out : hits).push({ ...o, key: `${o.vendor} ${o.product}`, tech: {}, label: `${o.vendor} ${o.product}`, ranges: p[2], range: v.range, sure: v.status === 'yes', checkable: true });
+    (v.status === 'no' ? out : hits).push({ ...o, key: `${o.vendor} ${o.product}`, tech: {}, label: o.label ?? `${o.vendor} ${o.product}`, ranges: p[2], range: v.range, sure: v.status === 'yes', checkable: true });
   }
   return { hits, out };
 }
@@ -3566,6 +3558,19 @@ function analyze(flux, infra) {
   return { alerts: groupAlerts(alerts.filter((a) => !isDone(a))), done: groupAlerts(alerts.filter(isDone)), dropped, elsewhere: elsewhere.sort((a, b) => b.date.localeCompare(a.date)), total: flux.cves.length };
 }
 
+/** Machines touchées, réunies par produit et version. */
+function groupAssets(hits) {
+  const groups = new Map();
+  for (const h of hits) {
+    const check = h.checkable ? (h.sure ? 'version touchée' : 'version à vérifier') : '';
+    const version = h.checkable ? h.version ?? '' : '';
+    const id = [h.label, version, check].join('|');
+    if (!groups.has(id)) groups.set(id, { label: h.label, version, exp: h.exp, check, names: [] });
+    if (h.name && h.name !== h.label) groups.get(id).names.push(h.name);
+  }
+  return [...groups.values()];
+}
+
 /** Un même correctif règle plusieurs failles : une seule alerte, portée par la plus grave. */
 function groupAlerts(alerts) {
   const groups = new Map();
@@ -3581,14 +3586,17 @@ function groupAlerts(alerts) {
     const action = actionOf(c, hits, score, priority, fix);
     return {
       id: c.id, priority, score, title: titleOf(c, hits[0]), cvss: c.cvss, epss: c.epss, kev: c.kev, exploited: isExploited(c), fr: c.fr, text: c.text, ref: c.ref, published: c.published, also,
-      assets: hits.map((h) => ({ label: h.label, version: h.version, exp: h.exp, check: h.checkable ? (h.sure ? 'version touchée' : 'version à vérifier') : '' })),
+      assets: groupAssets(hits),
       analysis: analysisOf(c, hits, score), action: action.text, sla: action.sla, hunt: huntText, spl,
     };
   });
 }
 
 const NOTHING = 'Aucune alerte critique pertinente détectée pour votre périmètre.';
-const assetLine = (a) => a.assets.map((x) => `${x.label}${x.version ? ` ${x.version}` : ''}${x.check ? ` (${x.check})` : ''}`).join(', ');
+const namesFr = (n) => (n.length > 4 ? `${n.slice(0, 3).join(', ')} et ${n.length - 3} autres` : listFr(n));
+/** « Nginx 1.28.0 sur SRV-WEB-01 et SRV-WEB-02 » */
+const assetText = (x) => `${x.label}${x.version ? ` ${x.version}` : ''}${x.names?.length ? ` sur ${namesFr(x.names)}` : ''}`;
+const assetLine = (a) => a.assets.map((x) => `${assetText(x)}${x.check ? ` (${x.check})` : ''}`).join(' ; ');
 const scoreLine = (a) => `CVSS : ${numFr(a.cvss)} | EPSS : ${pctFr(a.epss)} | CISA KEV : ${a.kev ? `Oui${a.kev.ransom ? ', rançongiciel' : ''}` : 'Non'}`;
 
 /** Texte prêt à coller dans un ticket ou un message, au format demandé par l'équipe SOC. */
@@ -3606,7 +3614,137 @@ ${a.spl}
 \`\`\``).join('\n') + '\n---\n';
 }
 
-return { SOC_URL, SOC_DAYS, SOC_KEV_DAYS, TECHS, TECH, SOC_CRIT, SOC_EXPO, CONTROLS, EXAMPLE_INFRA, cleanInfra, infraFromAssets, versionStatus, slimSoc, selectSoc, msrcFixes, ubuntuFixes, isSoc, PRIORITIES, scoreSoc, priorityOf, huntOf, analyze, NOTHING, assetLine, scoreLine, toMarkdown };
+return { SOC_URL, SOC_DAYS, SOC_KEV_DAYS, TECHS, TECH, SOC_CRIT, SOC_EXPO, CONTROLS, EXAMPLE_INFRA, cleanInfra, versionStatus, slimSoc, selectSoc, msrcFixes, ubuntuFixes, isSoc, PRIORITIES, scoreSoc, priorityOf, huntOf, analyze, NOTHING, assetText, assetLine, scoreLine, toMarkdown };
+})();
+// ---- src/shared/infra.js
+__m["src/shared/infra.js"] = (() => {
+/**
+ * Liste unique des équipements : l'inventaire. L'analyse SOC la lit, et son formulaire la modifie.
+ * Module commun au serveur et au navigateur ; chaque mode fournit sa lecture et son écriture.
+ *
+ * Les logiciels de « Mon PC » (identifiants pc:…) restent à part : ils sont déjà comparés version par version.
+ */
+const { SOC_EXPO, TECH, TECHS } = __m["src/shared/soc.js"];
+const { vendorKey } = __m["src/shared/news.js"];
+
+const OWN = /^soc:([a-z0-9]+)(?:-\d+)?$/; // équipement ajouté depuis le catalogue
+const EXPO_RANK = { external: 3, internal: 2, isolated: 1 };
+const isPc = (a) => a.id.startsWith('pc:');
+const short = (s, n) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
+const plain = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/** Éditeur et produit enregistrés pour une technologie du catalogue (noms proches de ceux de CISA KEV). */
+const NAMES = {
+  ubuntu2404: ['Canonical', 'Ubuntu 24.04 LTS'], ubuntu2204: ['Canonical', 'Ubuntu 22.04 LTS'], debian: ['Debian', 'Debian'], rhel: ['Red Hat', 'Enterprise Linux'],
+  ad: ['Microsoft', 'Active Directory'], exchange: ['Microsoft', 'Exchange Server'], zimbra: ['Synacor', 'Zimbra Collaboration Suite'], iis: ['Microsoft', 'Internet Information Services'],
+  nginx: ['F5', 'Nginx'], httpd: ['Apache', 'HTTP Server'], tomcat: ['Apache', 'Tomcat'], php: ['PHP', 'PHP'], wordpress: ['WordPress', 'WordPress'], sharepoint: ['Microsoft', 'SharePoint Server'],
+  sap: ['SAP', 'NetWeaver'], gitlab: ['GitLab', 'GitLab'], jenkins: ['Jenkins', 'Jenkins'], atlassian: ['Atlassian', 'Confluence'], postgresql: ['PostgreSQL', 'PostgreSQL'],
+  mssql: ['Microsoft', 'SQL Server'], oracledb: ['Oracle', 'Database Server'], mysql: ['Oracle', 'MySQL'], mongodb: ['MongoDB', 'MongoDB Server'], redis: ['Redis', 'Redis'],
+  esxi: ['VMware', 'ESXi'], vcenter: ['VMware', 'vCenter Server'], hyperv: ['Microsoft', 'Hyper-V'], veeam: ['Veeam', 'Backup & Replication'], kubernetes: ['Kubernetes', 'Kubernetes'],
+  synology: ['Synology', 'DiskStation Manager'], fortigate: ['Fortinet', 'FortiOS'], fortimanager: ['Fortinet', 'FortiManager'], fortiweb: ['Fortinet', 'FortiWeb'],
+  panos: ['Palo Alto Networks', 'PAN-OS'], ciscofw: ['Cisco', 'Adaptive Security Appliance'], ciscoios: ['Cisco', 'IOS XE'], netscaler: ['Citrix', 'NetScaler'], bigip: ['F5', 'BIG-IP'],
+  ivanti: ['Ivanti', 'Connect Secure'], sonicwall: ['SonicWall', 'SonicOS'], checkpoint: ['Check Point', 'Quantum Security Gateway'], stormshield: ['Stormshield', 'Network Security'],
+  office: ['Microsoft', 'Office'], browser: ['Google', 'Chrome'],
+};
+const namesOf = (t) => NAMES[t.key] ?? ['Microsoft', t.label]; // versions de Windows
+
+/** Technologies du catalogue présentes sur un équipement : un contrôleur de domaine en a deux. */
+function techKeys(a) {
+  const own = OWN.exec(a.id ?? '')?.[1];
+  if (own && Object.hasOwn(TECH, own)) return [own];
+  const v = vendorKey(a.vendor);
+  const p = String(a.product ?? '');
+  const text = `${a.name} ${p} ${a.version ?? ''}`;
+  return TECHS.filter((t) => {
+    if (t.os === 'win') return v === 'microsoft' && text.includes(t.label);
+    if (t.os === 'ubuntu') return /ubuntu/i.test(text) && text.includes(t.label.slice(7));
+    if (t.key === 'debian') return /\bdebian\b/i.test(text);
+    if (t.key === 'rhel') return /red ?hat|\brhel\b/i.test(`${a.vendor} ${text}`);
+    if (t.key === 'ad') return /active directory|controleurs? de domaine|domain controller/.test(plain(text));
+    return t.match(v, p, p);
+  }).map((t) => t.key);
+}
+const productLabel = (a) => (plain(a.product).startsWith(plain(a.vendor)) ? a.product : `${a.vendor} ${a.product}`);
+
+/** Équipements modifiables dans le formulaire. `fictional` : identifiants de la démonstration, jamais analysés. */
+function rowsOf(assets, fictional = new Set()) {
+  return assets.filter((a) => !isPc(a) && !fictional.has(a.id)).map((a) => {
+    const keys = techKeys(a);
+    return { id: a.id, keys, name: a.name, vendor: a.vendor, product: a.product, label: keys.length ? keys.map((k) => TECH[k].label).join(', ') : productLabel(a), version: a.version ?? '', crit: Math.max(2, a.criticality), exp: a.exposure };
+  });
+}
+
+/** Nouvelle ligne de formulaire pour une technologie du catalogue. */
+function rowFor(key) {
+  const t = TECH[key];
+  const [vendor, product] = namesOf(t);
+  return { id: null, key, keys: [key], name: t.label, vendor, product, label: t.label, version: '', crit: t.crit ?? 3, exp: t.exp ?? 'internal' };
+}
+
+/** Infrastructure à analyser ; null si aucun équipement n'est déclaré. */
+function infraOf(rows, { controls, done }) {
+  if (!rows.length) return null;
+  const techs = {};
+  const others = [];
+  for (const r of rows) {
+    const unit = { name: r.name, version: r.version, crit: r.crit, exp: r.exp };
+    if (!r.keys.length) others.push({ ...unit, vendor: r.vendor, product: r.product, label: r.label });
+    for (const k of r.keys) {
+      const t = (techs[k] ??= { crit: 2, exp: 'isolated', version: '', units: [] });
+      t.crit = Math.max(t.crit, r.crit);
+      if (EXPO_RANK[r.exp] > EXPO_RANK[t.exp]) t.exp = r.exp;
+      t.units.push(unit);
+    }
+  }
+  return { techs, others, controls, done };
+}
+
+/** Équipements à écrire et à supprimer. Ce que le formulaire ne montre pas (périmètre, CPE, responsable) est conservé. */
+function applyRows(assets, rows, removed = []) {
+  const byId = new Map(assets.filter((a) => !isPc(a)).map((a) => [a.id, a]));
+  const ids = new Set(assets.map((a) => a.id));
+  const gone = [...new Set((Array.isArray(removed) ? removed : []).map(String))].filter((id) => byId.has(id));
+  const save = [];
+  for (const r of (Array.isArray(rows) ? rows : []).slice(0, 5000)) {
+    const cur = byId.get(r?.id);
+    if (cur && gone.includes(cur.id)) continue;
+    const key = Object.hasOwn(TECH, r?.key ?? '') ? r.key : null;
+    const def = key ? rowFor(key) : { name: '', vendor: short(r?.vendor, 80), product: short(r?.product, 120), crit: 3, exp: 'internal' };
+    const crit = [2, 3, 4].includes(Number(r?.crit)) ? Number(r.crit) : null;
+    const exp = Object.hasOwn(SOC_EXPO, r?.exp ?? '') ? r.exp : null;
+    const version = short(r?.version, 60) || null;
+    if (cur) {
+      const next = {
+        ...cur, name: short(r.name, 120) || cur.name, version, exposure: exp ?? cur.exposure,
+        criticality: !crit || crit === Math.max(2, cur.criticality) ? cur.criticality : crit, // « faible » s'affiche « standard » : ne pas l'écraser
+      };
+      if (['name', 'version', 'exposure', 'criticality'].some((k) => (next[k] ?? null) !== (cur[k] ?? null))) save.push(next);
+      continue;
+    }
+    if (!def.vendor || !def.product) continue;
+    const base = key ? `soc:${key}` : `soc:autre-${plain(`${def.vendor}-${def.product}`).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)}`;
+    let id = base;
+    for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
+    ids.add(id);
+    save.push({
+      id, name: short(r.name, 120) || def.name || productLabel(def), vendor: def.vendor, product: def.product, version, cpe: null,
+      perimeter: key ? TECH[key].group : 'Autres équipements', exposure: exp ?? def.exp, criticality: crit ?? def.crit, owner: null,
+    });
+  }
+  return { save, removed: gone };
+}
+
+/** Ancienne description SOC (jusqu'à la version 1.5) : ce que l'inventaire ne connaît pas encore y est ajouté. */
+function legacyRows(infra, rows) {
+  const known = new Set(rows.flatMap((r) => r.keys));
+  const same = (o) => rows.some((r) => plain(r.vendor) === plain(o.vendor) && plain(r.product) === plain(o.product));
+  return [
+    ...Object.entries(infra.techs).filter(([k]) => !known.has(k)).map(([k, a]) => ({ ...rowFor(k), ...a })),
+    ...infra.others.filter((o) => !same(o)).map((o) => ({ ...o, name: '' })),
+  ];
+}
+
+return { techKeys, rowsOf, rowFor, infraOf, applyRows, legacyRows };
 })();
 // ---- src/shared/soc-watch.js
 __m["src/shared/soc-watch.js"] = (() => {
@@ -3617,7 +3755,7 @@ __m["src/shared/soc-watch.js"] = (() => {
  * « Nouvelle » = absente du dernier passage, ou passée à une priorité plus haute. Ce qui est déjà affiché
  * quand l'infrastructure est décrite ou modifiée n'est pas notifié : la personne vient de le voir.
  */
-const { analyze } = __m["src/shared/soc.js"];
+const { analyze, assetText } = __m["src/shared/soc.js"];
 const { HttpError, statusOf } = __m["src/shared/model.js"];
 
 const RANK = { P3: 1, P2: 2, P1: 3 };
@@ -3675,7 +3813,7 @@ function socEvent(a) {
   return {
     cve_id: a.id, title: a.title, tier: TIER[a.priority], priority: a.score.total, ssvc: null, cvss: a.cvss, epss: a.epss,
     exploited: a.exploited, kev: Boolean(a.kev), exposure: ['external', 'internal', 'isolated'].find((e) => exposures.includes(e)) ?? null,
-    assets: a.assets.map((x) => `${x.label}${x.version ? ` ${x.version}` : ''}`),
+    assets: a.assets.map(assetText),
     rule_name: 'Analyse SOC', reasons: [`${a.priority}. ${a.action}`], soc: { priority: a.priority, sla: a.sla, also: a.also.map((x) => x.id) },
   };
 }
@@ -3722,7 +3860,7 @@ const publicWatch = ({ seen, ...w }) => w;
 
 /** Ce que l'accueil affiche. */
 function socSummary(flux, infra, watch) {
-  if (!infra || !(Object.keys(infra.techs).length + infra.others.length)) return { described: false, watch: publicWatch(watch) };
+  if (!infra) return { described: false, watch: publicWatch(watch) };
   const { alerts } = analyze(flux, infra);
   return {
     described: true, generated_at: flux.generated_at, watch: publicWatch(watch),
@@ -3851,6 +3989,7 @@ const { NVD_API, NVD_MAX_WINDOW_DAYS, kevRecord, nvdDate, parseNvdVulnerability,
 const { PC_PERIMETER, fixedVersion, highestVersion, identifySoftware, normalizeScan, nvdAnyVersion, nvdQueries, pcIndicators, pcMatch } = __m["src/shared/pc.js"];
 const { NEWS_URL, isNews, newest } = __m["src/shared/news.js"];
 const { SOC_URL, cleanInfra, isSoc } = __m["src/shared/soc.js"];
+const { applyRows, infraOf, legacyRows, rowsOf } = __m["src/shared/infra.js"];
 const { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } = __m["src/shared/soc-watch.js"];
 const { deliver } = __m["public/js/local/notify.js"];
 
@@ -3998,18 +4137,24 @@ async function seed() {
   save();
 }
 
-/** Retire uniquement les éléments fictifs : l'inventaire et les CVE ajoutés par l'utilisateur sont conservés. */
+/**
+ * Retire les équipements fictifs et les failles suivies à cause d'eux ou des mots-clés de la démonstration.
+ * Le reste est conservé, ainsi que les failles importées dont l'utilisateur s'est occupé.
+ */
 function clearDemo() {
   const data = globalThis.VEILLE_DATASET;
   if (!db.settings.demo || !data) { db.settings.demo = false; return; }
   const fake = new Set(data.assets.map((a) => a.id));
   db.assets = db.assets.filter((a) => !fake.has(a.id));
+  const sameWords = JSON.stringify(db.settings.watch_keywords) === JSON.stringify(data.settings?.watch_keywords ?? []);
+  const suspects = Object.keys(db.tracking).filter((id) => { const l = Object.keys(db.links[id] ?? {}); return l.length ? l.some((a) => fake.has(a)) : sameWords; });
   for (const links of Object.values(db.links)) for (const id of fake) delete links[id];
-  const gone = new Set(data.cves.map((c) => c.id).filter((id) => db.cves[id]?.source === 'sample' && !Object.keys(db.links[id] ?? {}).length));
+  const untouched = (id) => db.cves[id]?.source === 'sample' || (db.tracking[id].status === 'new' && !db.tracking[id].assignee);
+  const gone = new Set(suspects.filter((id) => !Object.keys(db.links[id] ?? {}).length && untouched(id)));
   for (const id of gone) { delete db.cves[id]; delete db.tracking[id]; delete db.links[id]; }
   db.activity = db.activity.filter((a) => !gone.has(a.cve_id));
   db.events = db.events.filter((e) => !gone.has(e.cve_id));
-  if (JSON.stringify(db.settings.watch_keywords) === JSON.stringify(data.settings?.watch_keywords ?? [])) db.settings.watch_keywords = [];
+  if (sameWords) db.settings.watch_keywords = [];
   db.settings.demo = false;
 }
 
@@ -4148,13 +4293,17 @@ function importAssets({ csv, mode = 'merge' }) {
   const removed = mode === 'replace' ? kept.length : 0;
   db.assets = mode === 'replace' ? [...pc, ...assets] : [...others, ...assets];
   if (mode === 'replace') for (const links of Object.values(db.links)) for (const a of kept) delete links[a.id];
-  let linked = 0;
-  for (const id of Object.keys(db.tracking)) {
-    const c = db.cves[id];
-    linked += linkAssets(id, assets.filter((a) => assetMatchesName(a, c.vendor, c.product)), 'import-inventaire').length;
-  }
-  save();
-  return { imported: assets.length, removed, linked, errors };
+  return { imported: assets.length, removed, linked: linkByName(assets), errors };
+}
+
+const linkByName = (assets) => Object.keys(db.tracking).reduce((n, id) => n + linkAssets(id, assets.filter((a) => assetMatchesName(a, db.cves[id].vendor, db.cves[id].product)), 'import-inventaire').length, 0);
+
+/** Écrit des équipements et en supprime d'autres (formulaire de l'analyse SOC). */
+function storeAssets(assets, removed = []) {
+  const replaced = new Set([...assets.map((a) => a.id), ...removed]);
+  db.assets = [...db.assets.filter((a) => !replaced.has(a.id)), ...assets];
+  for (const links of Object.values(db.links)) for (const id of removed) delete links[id];
+  linkByName(assets);
 }
 
 /* ------------------------------------------------------------------ */
@@ -4543,9 +4692,29 @@ async function loadFlux({ online = true } = {}) {
   if (!isSoc(fluxCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
   return fluxCache;
 }
-const socInfra = () => cleanInfra(db.settings.soc_infra);
+const socSaved = () => cleanInfra(db.settings.soc_infra ?? {});
+const saveSoc = ({ controls, done }) => { db.settings.soc_infra = { controls, done, shared: true }; };
+const socRows = () => rowsOf(sortedAssets(), new Set(db.settings.demo ? globalThis.VEILLE_DATASET?.assets.map((a) => a.id) : []));
+const socInfra = () => infraOf(socRows(), socSaved());
 const socWatch = () => cleanWatch(db.settings.soc_watch);
 const setWatch = (w) => { db.settings.soc_watch = w; save(); };
+/** Équipements, protections et suivi réunis. Ce que le changement fait apparaître n'est pas notifié. */
+async function changeInfra(change) {
+  const flux = await loadFlux({ online: false }).catch(() => null);
+  const before = socInfra();
+  const out = change();
+  if (flux) setWatch(rebase(flux, before, socInfra(), socWatch()));
+  save();
+  return out;
+}
+/** Jusqu'à la version 1.5, l'analyse SOC avait sa propre liste : elle rejoint l'inventaire. */
+async function migrateInfra() {
+  const raw = db.settings.soc_infra;
+  if (!raw || raw.shared) return;
+  const old = cleanInfra(raw);
+  const { save: list } = applyRows(db.assets, legacyRows(old, socRows()));
+  await changeInfra(() => { storeAssets(list); saveSoc(old); });
+}
 let watching = null;
 let watchedAt = 0;
 /** Compare le dernier relevé au précédent et prévient les canaux choisis. Un seul passage à la fois. */
@@ -4565,15 +4734,34 @@ function checkSoc() {
   })().finally(() => { watching = null; });
   return watching;
 }
-route('GET', '/api/soc', async () => ({ flux: await loadFlux(), infra: socInfra(), watch: publicWatch(socWatch()) }));
+let syncQueued = false;
+/** Cherche les failles des nouveaux équipements, après la mise à jour en cours s'il y en a une. */
+async function syncSoon() {
+  if (syncQueued) return;
+  syncQueued = true;
+  while (running || pcRun) await sleep(1000);
+  syncQueued = false;
+  await runSync(Object.keys(SOURCES)).catch((e) => console.error('[sync]', e));
+}
+const socState = () => ({ infra: socInfra(), rows: socRows(), controls: socSaved().controls, demo: db.settings.demo });
+route('GET', '/api/soc', async () => ({ flux: await loadFlux(), ...socState(), watch: publicWatch(socWatch()) }));
 route('PUT', '/api/soc', async ({ body }) => {
-  const infra = cleanInfra(body);
-  if (!infra) throw new HttpError(400, 'Description invalide');
-  const flux = await loadFlux({ online: false }).catch(() => null);
-  if (flux) db.settings.soc_watch = rebase(flux, socInfra(), infra, socWatch());
-  db.settings.soc_infra = infra;
+  if (!Array.isArray(body.rows)) throw new HttpError(400, 'Description invalide');
+  await changeInfra(() => {
+    clearDemo(); // de vrais équipements : les fictifs n'ont plus lieu d'être
+    const { save: list, removed } = applyRows(db.assets, body.rows, body.removed);
+    storeAssets(list, removed);
+    saveSoc({ ...socSaved(), controls: cleanInfra({ controls: body.controls }).controls });
+  });
+  if (db.settings.auto_sync) syncSoon();
+  return socState();
+});
+route('PUT', '/api/soc/done', ({ body }) => {
+  const s = socSaved();
+  for (const id of Array.isArray(body.ids) ? body.ids : []) { if (body.done) s.done[id] = nowIso().slice(0, 10); else delete s.done[id]; }
+  saveSoc(cleanInfra(s));
   save();
-  return { infra };
+  return { infra: socInfra() };
 });
 route('GET', '/api/soc/summary', async () => socSummary(await loadFlux(), socInfra(), socWatch()));
 route('PUT', '/api/soc/watch', ({ body }) => {
@@ -4627,7 +4815,7 @@ route('PUT', '/api/pc', async ({ body }) => {
   }
   return pcState();
 });
-route('POST', '/api/assets/import', ({ body }) => importAssets(body));
+route('POST', '/api/assets/import', ({ body }) => changeInfra(() => importAssets(body)));
 
 route('GET', '/api/rules', () => db.rules);
 const saveRule = ({ params, body }) => {
@@ -4711,7 +4899,7 @@ route('PUT', '/api/settings', ({ body }) => {
 });
 route('GET', '/api/backup', () => db);
 const idle = () => { if (running || pcRun) throw new HttpError(409, 'Attendez la fin de la mise à jour en cours'); };
-route('POST', '/api/restore', ({ body }) => { idle(); return restore(body); });
+route('POST', '/api/restore', async ({ body }) => { idle(); const r = restore(body); await migrateInfra(); return r; });
 route('POST', '/api/reset', async ({ body }) => {
   idle();
   if (body.mode === 'demo') { await seed(); return { reset: 'demo' }; }
@@ -4743,6 +4931,7 @@ async function start() {
     if (await agent('status')) { clearDemo(); save(); } // lancé pour ce PC : pas de données fictives
   }
   if (db.settings.defaults !== 2) Object.assign(db.settings, { auto_sync: true, defaults: 2 }); // mise à jour automatique activée par défaut
+  await migrateInfra();
   for (const r of db.runs) if (r.status === 'running') Object.assign(r, { status: 'error', error: 'Page fermée pendant la synchronisation', finished_at: nowIso() });
   // Plusieurs fenêtres ouvertes : une seule travaille en arrière-plan, les autres relisent ses résultats
   let leader = !globalThis.navigator?.locks;
@@ -5533,7 +5722,8 @@ return { trend, drawNews, loadNews, bindNews };
 // ---- public/js/soc.js
 __m["public/js/soc.js"] = (() => {
 /* Vue « Analyse SOC » : formulaire d'infrastructure, puis alertes P1 à P3 avec action, délai et requête de chasse. */
-const { CONTROLS, EXAMPLE_INFRA, NOTHING, PRIORITIES, SOC_CRIT, SOC_EXPO, TECH, TECHS, analyze, assetLine, cleanInfra, infraFromAssets, scoreLine, toMarkdown } = __m["src/shared/soc.js"];
+const { CONTROLS, EXAMPLE_INFRA, NOTHING, PRIORITIES, SOC_CRIT, SOC_EXPO, TECH, TECHS, analyze, assetLine, scoreLine, toMarkdown } = __m["src/shared/soc.js"];
+const { rowFor } = __m["src/shared/infra.js"];
 const { esc } = __m["public/js/charts.js"];
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -5545,12 +5735,13 @@ const nvd = (id) => link(`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(
 const LEVEL = { P1: 'critical', P2: 'high', P3: 'medium' };
 const PARTS = [['exploit', 'Exploitation', 40], ['impact', 'Importance de l\'actif', 25], ['exposure', 'Exposition réseau', 20], ['residual', 'Protections manquantes', 15]];
 
-let ctx = null; // { api, toast, openReport, getAssets, isDemo, showView }
+let ctx = null; // { api, toast, openReport, showView, refreshAll, onUrgent }
 let watch = null; // réglages de notification
 let focusId = null; // alerte à montrer, choisie depuis l'accueil
 let flux = null;
-let infra = null;
-let draft = null; // infrastructure en cours de saisie ; null quand les alertes sont affichées
+let saved = null; // { infra, rows, controls, demo } : état enregistré
+let draft = null; // { rows, removed, controls, touched } en cours de saisie ; null quand les alertes sont affichées
+let wantEdit = false; // arrivée depuis l'inventaire, pour modifier la liste
 let result = null;
 const ui = { filter: '', limit: 10 };
 
@@ -5558,30 +5749,34 @@ const ui = { filter: '', limit: 10 };
 
 const options = (list, cur) => Object.entries(list).sort(([a], [b]) => (Number(b) || 0) - (Number(a) || 0)).map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
-function assetRow(name, a, tech, key) {
-  return `<tr data-row="${esc(key)}"><td data-label="Technologie"><strong>${esc(name)}</strong></td>
-    <td data-label="Importance"><select name="crit" aria-label="Importance de ${esc(name)}">${options(SOC_CRIT, a.crit)}</select></td>
-    <td data-label="Accès réseau"><select name="exp" aria-label="Accès réseau de ${esc(name)}">${options(SOC_EXPO, a.exp)}</select></td>
-    <td data-label="Version">${tech?.noVersion ? '<span class="muted">Non nécessaire</span>' : `<input name="version" maxlength="30" value="${esc(a.version)}" placeholder="Inconnue" aria-label="Version de ${esc(name)}">`}</td>
-    <td><button type="button" class="btn ghost small" data-remove="${esc(key)}" aria-label="Retirer ${esc(name)}">Retirer</button></td></tr>`;
+const newDraft = () => ({ rows: structuredClone(saved.rows), removed: [], controls: { ...saved.controls }, touched: false });
+const has = (key) => draft.rows.some((r) => r.keys.includes(key));
+const noVersion = (r) => r.keys.length > 0 && r.keys.every((k) => TECH[k].noVersion);
+
+function rowHtml(r, i) {
+  const n = esc(r.name || r.label);
+  return `<tr data-row="${i}"><td data-label="Nom"><input name="name" maxlength="120" value="${esc(r.name)}" placeholder="${esc(r.label)}" aria-label="Nom de l'équipement"><span class="cell-sub">${esc(r.label)}</span></td>
+    <td data-label="Importance"><select name="crit" aria-label="Importance de ${n}">${options(SOC_CRIT, r.crit)}</select></td>
+    <td data-label="Accès réseau"><select name="exp" aria-label="Accès réseau de ${n}">${options(SOC_EXPO, r.exp)}</select></td>
+    <td data-label="Version">${noVersion(r) ? '<span class="muted">Non nécessaire</span>' : `<input name="version" maxlength="60" value="${esc(r.version)}" placeholder="Inconnue" aria-label="Version de ${n}">`}</td>
+    <td class="soc-row-actions"><button type="button" class="btn ghost small" data-copy="${i}" aria-label="Ajouter un équipement identique à ${n}">Dupliquer</button><button type="button" class="btn ghost small" data-remove="${i}" aria-label="Retirer ${n}">Retirer</button></td></tr>`;
 }
 function rowsHtml() {
-  const rows = [...Object.entries(draft.techs).map(([k, a]) => assetRow(TECH[k].label, a, TECH[k], k)), ...draft.others.map((o, i) => assetRow(`${o.vendor} ${o.product}`, o, null, `other:${i}`))];
-  if (!rows.length) return '<p class="muted">Cochez au moins une technologie ci-dessus.</p>';
-  return `<div class="table-wrap"><table class="data-table soc-assets"><thead><tr><th>Technologie</th><th>Importance</th><th>Accès réseau</th><th>Version installée</th><th><span class="sr-only">Retirer</span></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  if (!draft.rows.length) return '<p class="muted">Cochez au moins une technologie ci-dessus.</p>';
+  return `<div class="table-wrap"><table class="data-table soc-assets"><thead><tr><th>Équipement</th><th>Importance</th><th>Accès réseau</th><th>Version installée</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${draft.rows.map(rowHtml).join('')}</tbody></table></div>`;
 }
 function formHtml() {
   const groups = [...new Set(TECHS.map((t) => t.group))];
-  const own = !ctx.isDemo() && Object.keys(infraFromAssets(ctx.getAssets())).length > 0;
   return `<form id="soc-form" class="pc-body" autocomplete="off">
+    ${saved.demo ? '<p class="stale" role="status">À l\'enregistrement, vos équipements remplaceront ceux de la démonstration, avec leurs failles fictives.</p>' : ''}
     <section class="card">
-      <header class="card-head row"><div><h2>1. Ce que vous utilisez</h2><p class="muted">Seules les failles de ces produits seront analysées. Votre description reste sur ce poste.</p></div>
-        <div class="actions">${own ? '<button type="button" class="btn" data-fill="assets">Reprendre mon inventaire</button>' : ''}<button type="button" class="btn" data-fill="example">Remplir avec un exemple</button></div></header>
-      ${groups.map((g) => `<fieldset class="chips soc-group"><legend>${esc(g)}</legend>${TECHS.filter((t) => t.group === g).map((t) => `<label class="chip"><input type="checkbox" name="tech" value="${t.key}" ${draft.techs[t.key] ? 'checked' : ''}>${esc(t.label)}</label>`).join('')}</fieldset>`).join('')}
-      <div class="soc-other"><label>Autre éditeur<input id="soc-vendor" maxlength="60" placeholder="ex. Progress"></label><label>Produit<input id="soc-product" maxlength="60" placeholder="ex. MOVEit Transfer"></label><button type="button" class="btn" data-add>Ajouter ce produit</button></div>
+      <header class="card-head row"><div><h2>1. Ce que vous utilisez</h2><p class="muted">Cette liste est aussi votre inventaire : elle sert à l'accueil, aux alertes et à l'analyse SOC. Pour un grand parc, <a href="#v=sources">importez un fichier CSV</a>.</p></div>
+        <div class="actions"><button type="button" class="btn" data-fill>Remplir avec un exemple</button></div></header>
+      ${groups.map((g) => `<fieldset class="chips soc-group"><legend>${esc(g)}</legend>${TECHS.filter((t) => t.group === g).map((t) => `<label class="chip"><input type="checkbox" name="tech" value="${t.key}" ${has(t.key) ? 'checked' : ''}>${esc(t.label)}</label>`).join('')}</fieldset>`).join('')}
+      <div class="soc-other"><label>Autre éditeur<input id="soc-vendor" maxlength="80" placeholder="ex. Progress"></label><label>Produit<input id="soc-product" maxlength="120" placeholder="ex. MOVEit Transfer"></label><button type="button" class="btn" data-add>Ajouter ce produit</button></div>
     </section>
     <section class="card">
-      <header class="card-head"><h2>2. Importance et exposition</h2><p class="muted">La version permet d'écarter les failles qui ne vous concernent pas. Sans version, la faille reste affichée « à vérifier ».</p></header>
+      <header class="card-head"><h2>2. Vos équipements</h2><p class="muted">La version permet d'écarter les failles qui ne vous concernent pas. Sans version, la faille reste affichée « à vérifier ».</p></header>
       <div id="soc-rows">${rowsHtml()}</div>
     </section>
     <section class="card">
@@ -5589,7 +5784,7 @@ function formHtml() {
       <div class="soc-controls">${Object.entries(CONTROLS).map(([k, l]) => `<label class="checkline"><input type="checkbox" name="control" value="${k}" ${draft.controls[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
     </section>
     <p class="form-error" id="soc-error" role="alert"></p>
-    <div class="actions"><button type="submit" class="btn primary">Enregistrer et analyser</button>${infra ? '<button type="button" class="btn ghost" data-cancel>Annuler</button>' : ''}</div>
+    <div class="actions"><button type="submit" class="btn primary">Enregistrer et analyser</button>${saved.infra ? '<button type="button" class="btn ghost" data-cancel>Annuler</button>' : ''}</div>
   </form>`;
 }
 
@@ -5654,8 +5849,8 @@ function render() {
   $('#soc-copy').hidden = editing;
   $('#soc-report').hidden = editing;
   $('#soc-sub').textContent = editing ? 'Décrivez votre infrastructure pour ne garder que les failles qui vous concernent'
-    : `${plural(Object.keys(infra.techs).length + infra.others.length, 'technologie suivie', 'technologies suivies')}. Failles relevées le ${new Date(flux.generated_at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`;
-  if (!editing) result = analyze(flux, infra);
+    : `${plural(saved.rows.length, 'équipement suivi', 'équipements suivis')}. Failles relevées le ${new Date(flux.generated_at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`;
+  if (!editing) result = analyze(flux, saved.infra);
   if (!editing && focusId) { ui.filter = ''; ui.limit = Math.max(10, result.alerts.findIndex((a) => a.id === focusId) + 1); }
   $('#soc-body').innerHTML = editing ? formHtml() : resultHtml();
   if (editing || !focusId) return;
@@ -5674,6 +5869,7 @@ async function socHome() {
   const invite = $('#soc-invite');
   const badge = $('#nav-soc');
   const urgent = s?.described ? s.counts.P1 : 0;
+  if (s) ctx.onUrgent(urgent);
   home.hidden = !s?.described;
   invite.hidden = !s || s.described;
   badge.hidden = !urgent;
@@ -5714,34 +5910,41 @@ async function socWatchCard(channels) {
       <p class="form-error" role="alert"></p>
       <button type="submit" class="btn primary">Enregistrer</button>
     </form>
-    <p class="note">Le message contient le nom des produits concernés et leur version. Le relevé des failles est actualisé deux fois par jour${globalThis.VEILLE_BACKEND ? '. La surveillance fonctionne tant que l\'application est ouverte' : ''}.</p>
+    <p class="note">Le message contient le nom des équipements concernés, leur produit et leur version. Le relevé des failles est actualisé deux fois par jour${globalThis.VEILLE_BACKEND ? '. La surveillance fonctionne tant que l\'application est ouverte' : ''}.</p>
     ${w.log.length ? `<h3>Derniers envois</h3><ul class="plain">${w.log.slice(0, 5).map((e) => `<li>${new Date(e.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}, ${plural(e.ids.length, 'alerte')} : ${e.ids.slice(0, 4).map(nvd).join(', ')}${e.ids.length > 4 ? '…' : ''}<span class="cell-sub">${esc(SENT[e.status] ?? e.status)}${e.channels.length ? ` à ${esc(e.channels.join(', '))}` : ''}${e.error ? ` (${esc(e.error)})` : ''}</span></li>`).join('')}</ul>` : ''}`;
 }
 
 async function loadSoc() {
-  if (draft && flux) return; // saisie en cours : ne rien effacer
+  if (draft?.touched) { wantEdit = false; return; } // saisie en cours : ne rien effacer
   try {
     if (!flux) $('#soc-body').innerHTML = '<p class="muted">Chargement des failles…</p>';
     const d = await ctx.api('/api/soc');
     flux = d.flux;
-    infra = cleanInfra(d.infra);
+    saved = d;
     watch = d.watch;
-    draft = infra ? null : cleanInfra({});
+    draft = saved.infra && !wantEdit ? null : newDraft();
+    wantEdit = false;
     render();
   } catch (err) { $('#soc-body').innerHTML = `<section class="card"><p>L'analyse n'a pas pu être chargée : ${esc(err.message)}</p></section>`; }
 }
 
 /* ------------------------------ Actions ------------------------------ */
 
-async function store(next) {
-  infra = cleanInfra((await ctx.api('/api/soc', { method: 'PUT', body: next })).infra);
-  socHome();
-}
+/** Ouvre la liste en modification depuis une autre page. */
+function editInfra() { wantEdit = true; ctx.showView('soc'); window.scrollTo({ top: 0 }); }
 async function copy(text, message) {
   try { await navigator.clipboard.writeText(text); ctx.toast(message); } catch { ctx.toast('Copie refusée par le navigateur. Sélectionnez le texte à la main.'); }
 }
-const refreshRows = () => { $('#soc-rows').innerHTML = rowsHtml(); };
-const entryOf = (key) => (key.startsWith('other:') ? draft.others[Number(key.slice(6))] : draft.techs[key]);
+const refreshRows = () => {
+  draft.touched = true;
+  $('#soc-rows').innerHTML = rowsHtml();
+  for (const i of document.querySelectorAll('#soc-form [name="tech"]')) i.checked = has(i.value);
+};
+function dropRows(test) {
+  draft.removed.push(...draft.rows.filter((r, i) => test(r, i) && r.id).map((r) => r.id));
+  draft.rows = draft.rows.filter((r, i) => !test(r, i));
+  refreshRows();
+}
 
 function reportHtml() {
   const count = (p) => result.alerts.filter((a) => a.priority === p).length;
@@ -5770,26 +5973,30 @@ function bindSoc(deps) {
       socHome();
     } catch (err) { $('.form-error', f).textContent = err.message; }
   });
-  $('#soc-edit').addEventListener('click', () => { if (!infra) return; draft = cleanInfra(infra); render(); window.scrollTo({ top: 0 }); });
+  $('#soc-edit').addEventListener('click', () => { if (!saved) return; draft = newDraft(); render(); window.scrollTo({ top: 0 }); });
   $('#soc-copy').addEventListener('click', () => { if (result) copy(toMarkdown(result.alerts), 'Alertes copiées, prêtes à coller dans un ticket.'); });
   $('#soc-report').addEventListener('click', () => { if (result) ctx.openReport(reportHtml()); });
   view.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.fill) {
-      const done = draft.done;
-      draft = cleanInfra(b.dataset.fill === 'example' ? EXAMPLE_INFRA : { ...draft, techs: { ...draft.techs, ...infraFromAssets(ctx.getAssets()) } });
-      draft.done = done;
+    if ('fill' in b.dataset) {
+      for (const key of Object.keys(EXAMPLE_INFRA.techs)) if (!has(key)) draft.rows.push(rowFor(key));
+      Object.assign(draft.controls, EXAMPLE_INFRA.controls);
+      draft.touched = true;
       render();
-    } else if (b.dataset.remove) {
-      if (b.dataset.remove.startsWith('other:')) draft.others.splice(Number(b.dataset.remove.slice(6)), 1);
-      else { delete draft.techs[b.dataset.remove]; $(`#soc-form input[value="${b.dataset.remove}"]`).checked = false; }
+    } else if (b.dataset.remove) dropRows((r, i) => i === Number(b.dataset.remove));
+    else if (b.dataset.copy) {
+      const at = Number(b.dataset.copy);
+      const src = draft.rows[at];
+      // Un nom propre à la machine ne se copie pas : la nouvelle ligne attend le sien
+      draft.rows.splice(at + 1, 0, { ...src, id: null, key: src.key ?? src.keys[0], keys: src.keys.slice(0, 1), label: src.keys.length ? TECH[src.keys[0]].label : src.label, name: '' });
       refreshRows();
+      $(`[data-row="${at + 1}"] [name="name"]`).focus();
     } else if ('add' in b.dataset) {
       const vendor = $('#soc-vendor').value.trim();
       const product = $('#soc-product').value.trim();
       if (!vendor || !product) { ctx.toast("Indiquez l'éditeur et le produit."); return; }
-      draft = cleanInfra({ ...draft, others: [...draft.others, { vendor, product }] });
+      draft.rows.push({ id: null, keys: [], name: `${vendor} ${product}`, vendor, product, label: `${vendor} ${product}`, version: '', crit: 3, exp: 'internal' });
       $('#soc-vendor').value = ''; $('#soc-product').value = '';
       refreshRows();
     } else if ('cancel' in b.dataset) { draft = null; render(); } else if (b.dataset.filter) {
@@ -5801,29 +6008,41 @@ function bindSoc(deps) {
       copy(b.parentElement.querySelector('pre').textContent, 'Requête copiée.');
     } else if (b.dataset.done) {
       const { id } = b.closest('[data-id]').dataset;
-      const done = { ...infra.done };
       const alert = [...result.alerts, ...result.done].find((a) => a.id === id);
-      for (const x of [id, ...alert.also.map((a) => a.id)]) { if (b.dataset.done === 'on') done[x] = new Date().toISOString().slice(0, 10); else delete done[x]; }
-      try { await store({ ...infra, done }); render(); ctx.toast(b.dataset.done === 'on' ? `${id} marquée comme traitée.` : `${id} remise à traiter.`); } catch (err) { ctx.toast(err.message); }
+      const body = { ids: [id, ...alert.also.map((a) => a.id)], done: b.dataset.done === 'on' };
+      try { saved.infra = (await ctx.api('/api/soc/done', { method: 'PUT', body })).infra; socHome(); render(); ctx.toast(b.dataset.done === 'on' ? `${id} marquée comme traitée.` : `${id} remise à traiter.`); } catch (err) { ctx.toast(err.message); }
     }
   });
   view.addEventListener('change', (e) => {
     const { name, value, checked } = e.target;
     if (!draft) return;
     if (name === 'tech') {
-      if (checked) draft.techs[value] = cleanInfra({ techs: { [value]: {} } }).techs[value]; else delete draft.techs[value];
-      refreshRows();
-    } else if (name === 'control') draft.controls[value] = checked;
-    else { const row = e.target.closest('[data-row]'); if (row) entryOf(row.dataset.row)[name] = name === 'crit' ? Number(value) : value; }
+      if (checked) { draft.rows.push(rowFor(value)); refreshRows(); } else dropRows((r) => r.keys.includes(value));
+    } else {
+      const row = e.target.closest('[data-row]');
+      if (name === 'control') draft.controls[value] = checked;
+      else if (row) draft.rows[Number(row.dataset.row)][name] = name === 'crit' ? Number(value) : value.trim();
+      draft.touched = true;
+    }
   });
   view.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!Object.keys(draft.techs).length && !draft.others.length) { $('#soc-error').textContent = 'Choisissez au moins une technologie.'; return; }
-    try { await store(draft); draft = null; ui.filter = ''; ui.limit = 10; render(); window.scrollTo({ top: 0 }); } catch (err) { $('#soc-error').textContent = err.message; }
+    if (!draft.rows.length) { $('#soc-error').textContent = 'Choisissez au moins une technologie.'; return; }
+    const gone = saved.rows.filter((r) => draft.removed.includes(r.id)).map((r) => r.name);
+    if (gone.length && !confirm(`Retirer ${plural(gone.length, 'équipement')} de votre inventaire ?\n${gone.slice(0, 8).join('\n')}${gone.length > 8 ? '\n…' : ''}`)) return;
+    try {
+      const { rows, removed, controls } = draft;
+      Object.assign(saved, await ctx.api('/api/soc', { method: 'PUT', body: { rows, removed, controls } }));
+      draft = null; ui.filter = ''; ui.limit = 10;
+      render();
+      window.scrollTo({ top: 0 });
+      socHome();
+      ctx.refreshAll();
+    } catch (err) { $('#soc-error').textContent = err.message; }
   });
 }
 
-return { socHome, socWatchCard, loadSoc, bindSoc };
+return { socHome, socWatchCard, loadSoc, editInfra, bindSoc };
 })();
 // ---- public/js/app.js
 __m["public/js/app.js"] = (() => {
@@ -5832,7 +6051,7 @@ const { ASSET_CSV_EXAMPLE } = __m["src/shared/model.js"];
 const { esc, hbars, hideTip, lineChart, stackedColumns, weatherIcon } = __m["public/js/charts.js"];
 const { bindPc, loadPc, pcStrip } = __m["public/js/pc.js"];
 const { bindNews, drawNews, loadNews } = __m["public/js/news.js"];
-const { bindSoc, loadSoc, socHome, socWatchCard } = __m["public/js/soc.js"];
+const { bindSoc, editInfra, loadSoc, socHome, socWatchCard } = __m["public/js/soc.js"];
 
 /* =====================================================================
    État, utilitaires
@@ -6119,14 +6338,23 @@ async function refresh() {
 /* =====================================================================
    Météo, KPIs, périmètres
    ===================================================================== */
+/** Niveau affiché : jamais « calme » ou « modérée » tant que l'analyse SOC signale une urgence. L'indice, lui, n'est pas modifié. */
+function shownLevel(w) {
+  const n = state.filters.perimeter ? 0 : state.socUrgent ?? 0;
+  if (!n || !['calm', 'moderate'].includes(w.level)) return { ...LEVEL_BY_KEY[w.level], note: '' };
+  return {
+    ...LEVEL_BY_KEY.alert, advice: `L'analyse SOC signale ${n > 1 ? `${n} alertes urgentes` : 'une alerte urgente'} sur votre infrastructure : à traiter en premier.`,
+    note: "L'indice ne compte que les failles de la page « Vulnérabilités », pas les alertes de l'analyse SOC.",
+  };
+}
 function renderWeather(w) {
-  const lvl = LEVEL_BY_KEY[w.level];
+  const lvl = shownLevel(w);
   const el = $('#weather');
-  el.className = `sky ${w.level}`;
+  el.className = `sky ${lvl.key}`;
   const delta = w.previous_7d == null ? null : w.index - w.previous_7d;
   const deltaText = delta == null ? '' : delta === 0 ? 'Stable depuis 7 jours' : `${delta > 0 ? 'En hausse' : 'En baisse'} de ${Math.abs(delta)} point${Math.abs(delta) > 1 ? 's' : ''} en 7 jours`;
   el.innerHTML = `
-    ${weatherIcon(w.level)}
+    ${weatherIcon(lvl.key)}
     <h2>${esc(lvl.label)}</h2>
     <p class="sky-advice">${esc(lvl.advice)}</p>
     <p class="sky-index"><strong>${w.index}</strong> sur 100<span>${esc(deltaText)}</span></p>
@@ -6135,7 +6363,7 @@ function renderWeather(w) {
         <i class="scale-marker" style="left:${Math.min(100, Math.max(0, w.index))}%"></i></div>
       <div class="scale-labels"><span>Calme</span><span>Modérée</span><span>Alerte forte</span><span>Tempête</span></div>
     </div>
-    ${w.capped ? `<p class="sky-note">${esc(w.capped)}</p>` : ''}
+    ${w.capped || lvl.note ? `<p class="sky-note">${esc(lvl.note || w.capped)}</p>` : ''}
     <p class="sky-note"><a href="#v=method">Comprendre l'indice</a></p>`;
   const list = $('#contributors');
   list.innerHTML = w.contributors.length ? `<ol class="contributors">${w.contributors.map((c) => `
@@ -6332,7 +6560,7 @@ async function openReport() {
   listParams.set('page_size', '500');
   try {
     const [d, list] = await Promise.all([api(`/api/dashboard?${params}`), api(`/api/cves?${listParams}`)]);
-    const lvl = LEVEL_BY_KEY[d.weather.level];
+    const lvl = shownLevel(d.weather);
     const k = d.kpis;
     const delta = d.weather.previous_7d == null ? '' : ` (il y a 7 jours : ${d.weather.previous_7d})`;
     const table = (items) => `<table class="data-table"><thead><tr><th>CVE</th><th>Vulnérabilité</th><th>Priorité</th><th>SSVC</th><th>Statut / responsable</th><th>Échéance</th></tr></thead>
@@ -6343,7 +6571,7 @@ async function openReport() {
     $('#report').innerHTML = `
       <p class="muted">Rapport de veille des vulnérabilités · ${fmtDateTime(d.generated_at)}${state.filters.perimeter ? ` · ${esc(state.filters.perimeter)}` : ''}${state.meta.demo ? ' · données de démonstration' : ''}</p>
       <h1>${esc(lvl.label)} — indice ${d.weather.index} / 100</h1>
-      <p>${esc(lvl.advice)}${delta}</p>
+      <p>${esc(lvl.advice)}${delta}${lvl.note ? ` ${esc(lvl.note)}` : ''}</p>
       <dl class="report-kpis">
         <div><dt>Critiques ouvertes</dt><dd>${k.open_critical}</dd></div><div><dt>Exploitées</dt><dd>${k.exploited_open}</dd></div>
         <div><dt>SSVC Act</dt><dd>${k.ssvc_act_open}</dd></div><div><dt>Hors SLA</dt><dd>${k.overdue}</dd></div>
@@ -6896,7 +7124,7 @@ async function loadSources() {
 
     $('#assets-table').innerHTML = `<thead><tr><th>Actif</th><th>Éditeur / produit</th><th>Version</th><th>Périmètre</th><th>Exposition</th><th>Criticité</th><th class="num">CVE ouvertes</th></tr></thead>
       <tbody>${assets.map((a) => `<tr class="clickable" data-asset="${esc(a.id)}">
-        <td>${esc(a.name)}<span class="cell-sub mono">${esc(a.id)}</span></td><td>${esc(a.vendor)} · ${esc(a.product)}</td><td>${esc(a.version ?? '—')}</td>
+        <td>${esc(a.name)}${a.id.startsWith('soc:') ? '' : `<span class="cell-sub mono">${esc(a.id)}</span>`}</td><td>${esc(a.vendor)} · ${esc(a.product)}</td><td>${esc(a.version ?? '—')}</td>
         <td>${esc(a.perimeter)}</td><td>${esc(EXPOSURES[a.exposure]?.label)}</td><td>${esc(CRITICALITY[a.criticality]?.label)}</td>
         <td class="num">${a.open_count ?? '—'}</td></tr>`).join('')}</tbody>`;
 
@@ -6974,6 +7202,7 @@ function bindSources() {
     e.target.value = '';
     if (file) run(async () => fn(await file.text()));
   });
+  $('#btn-asset-edit').addEventListener('click', editInfra);
   $('#btn-asset-template').addEventListener('click', () => download('modele-inventaire.csv', `\ufeff${ASSET_CSV_EXAMPLE}`, 'text/csv;charset=utf-8'));
   $('#btn-asset-import').addEventListener('click', () => $('#asset-file').click());
   onFile('#asset-file', async (csv) => {
@@ -7085,9 +7314,13 @@ async function init() {
   bindChannelDialog();
   bindSources();
   $('#nav-pc').hidden = !globalThis.VEILLE_BACKEND;
-  bindPc({ api, toast, openAsset, refreshAll: async () => { await loadMeta(); buildFilterControls(); syncFormFromState(); refresh(); } });
+  const refreshAll = async () => { await loadMeta(); buildFilterControls(); syncFormFromState(); refresh(); };
+  bindPc({ api, toast, openAsset, refreshAll });
   bindNews({ api, toast, openDrawer, openReport: showReport, getAssets: () => state.meta.assets });
-  bindSoc({ api, toast, openReport: showReport, getAssets: () => state.meta.assets, isDemo: () => Boolean(state.meta.demo), showView });
+  bindSoc({
+    api, toast, openReport: showReport, showView, refreshAll,
+    onUrgent: (n) => { if (n === state.socUrgent) return; state.socUrgent = n; if (state.dashboard) renderWeather(state.dashboard.weather); },
+  });
   $('#drawer-backdrop').addEventListener('click', closeDetail);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').hidden && !$('dialog[open]')) closeDetail(); });
   window.addEventListener('hashchange', () => { applyHash(); refresh(); });

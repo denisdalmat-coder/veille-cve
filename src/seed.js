@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './config.js';
-import { nowIso, setSetting, tx } from './db.js';
+import { getSetting, nowIso, setSetting, tx } from './db.js';
 import { refreshPriorities } from './repository.js';
 import { evaluateRules } from './alerts/engine.js';
 import { ensureTracking, upsertCve } from './ingest/store.js';
@@ -10,7 +10,38 @@ import { STATUS_LABEL } from './shared/scoring.js';
 const DAY = 86400000;
 
 export function isEmpty(db) {
-  return db.prepare('SELECT COUNT(*) AS n FROM cve').get().n === 0;
+  return db.prepare('SELECT COUNT(*) AS n FROM cve').get().n === 0
+    && !db.prepare("SELECT 1 FROM setting WHERE key = 'demo'").get(); // démonstration retirée : ne pas la recharger au démarrage
+}
+
+const SAMPLE = path.join(ROOT, 'data', 'sample-dataset.json');
+const sample = () => JSON.parse(fs.readFileSync(SAMPLE, 'utf8'));
+
+/** Équipements fictifs encore présents : l'analyse SOC les ignore. */
+export const fictionalIds = (db) => new Set(getSetting(db, 'demo') ? sample().assets.map((a) => a.id) : []);
+
+/**
+ * Retire les équipements fictifs et les failles suivies à cause d'eux ou des mots-clés de la démonstration.
+ * Le reste est conservé, ainsi que les failles importées dont l'utilisateur s'est occupé.
+ */
+export function clearDemo(db) {
+  if (!getSetting(db, 'demo')) return;
+  const data = sample();
+  const fake = new Set(data.assets.map((a) => a.id));
+  const sameWords = JSON.stringify(getSetting(db, 'watch_keywords')) === JSON.stringify(data.settings?.watch_keywords ?? []);
+  const links = new Map();
+  for (const l of db.prepare('SELECT cve_id, asset_id FROM cve_asset').all()) links.set(l.cve_id, [...(links.get(l.cve_id) ?? []), l.asset_id]);
+  const gone = db.prepare('SELECT c.id, c.source, t.status, t.assignee FROM cve c JOIN tracking t ON t.cve_id = c.id').all()
+    .filter((c) => (links.get(c.id) ?? []).every((a) => fake.has(a)) && (links.has(c.id) || sameWords) && (c.source === 'sample' || (c.status === 'new' && !c.assignee)));
+  tx(db, () => {
+    for (const a of data.assets) {
+      db.prepare('DELETE FROM cve_asset WHERE asset_id = ?').run(a.id);
+      db.prepare('DELETE FROM asset WHERE id = ?').run(a.id);
+    }
+    for (const c of gone) db.prepare('DELETE FROM cve WHERE id = ?').run(c.id);
+    if (sameWords) setSetting(db, 'watch_keywords', []);
+    setSetting(db, 'demo', false);
+  });
 }
 
 /**
@@ -18,7 +49,7 @@ export function isEmpty(db) {
  * « jours avant aujourd'hui » pour que la météo et les tendances restent parlantes
  * quel que soit le jour du premier lancement.
  */
-export async function seedDemo(db, { file = path.join(ROOT, 'data', 'sample-dataset.json'), quiet = false } = {}) {
+export async function seedDemo(db, { file = SAMPLE, quiet = false } = {}) {
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   const now = Date.now();
   // Heure fixe (10:30 locale) : les dates simulées ne dépendent pas de l'heure du lancement.

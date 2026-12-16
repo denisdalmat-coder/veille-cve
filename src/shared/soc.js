@@ -111,27 +111,6 @@ export function cleanInfra(raw) {
   return { techs, others, controls, done };
 }
 
-/** Propose des technologies à partir de l'inventaire déjà présent dans l'application. */
-export function infraFromAssets(assets) {
-  const techs = {};
-  const rank = { external: 3, internal: 2, isolated: 1 };
-  for (const a of assets) {
-    const v = vendorKey(a.vendor);
-    const p = `${a.product ?? ''}`;
-    for (const t of TECHS) {
-      const hit = t.os === 'win' ? `${a.name} ${p} ${a.version ?? ''}`.includes(t.label) : t.os === 'ubuntu' ? /ubuntu/i.test(`${a.name} ${p}`) && `${a.name} ${p} ${a.version ?? ''}`.includes(t.label.slice(7))
-        : t.key === 'ad' ? /active directory/i.test(`${a.name} ${p}`) : t.match(v, p, p);
-      if (!hit) continue;
-      const cur = techs[t.key];
-      const crit = Math.max(2, Number(a.criticality) || 3, cur?.crit ?? 0);
-      const exp = cur && rank[cur.exp] >= (rank[a.exposure] ?? 0) ? cur.exp : a.exposure;
-      // Plusieurs versions en service : on laisse vide, pour ne rien écarter à tort
-      techs[t.key] = { crit, exp, version: cur && cur.version !== (a.version ?? '') ? '' : a.version ?? '' };
-    }
-  }
-  return techs;
-}
-
 /* ------------------------------ Versions ------------------------------ */
 
 const verTokens = (v) => String(v).toLowerCase().replace(/\s*\b(u|update)\s*(?=\d)/g, '.').match(/\d+|[a-z]+/g) ?? [];
@@ -406,7 +385,8 @@ function fixOf(c, hits, infra, latest) {
     if (waiting.length) return { key: `attente:${family}`, text: `surveiller le paquet Ubuntu ${family}, dont le correctif n'est pas encore publié, et l'installer dès sa sortie`, reboot: family === 'linux', wait: true };
   }
   if (hits[0].tech.os && c.p[0]?.[1] === 'Linux') return { key: 'noyau', text: 'installer le dernier noyau fourni par votre distribution', reboot: true };
-  const ranges = targets(h);
+  // Machines de versions différentes : la consigne doit couvrir toutes leurs branches
+  const ranges = [...new Set(hits.filter((x) => x.key === h.key).flatMap(targets))];
   const say = [...new Map(ranges.filter(usable).map((r) => [`${r[1]}/${r[2]}`, r])).values()].slice(0, 4);
   if (say.length) {
     const exact = say.filter((r) => !r[2]).map((r) => r[1].trim());
@@ -463,14 +443,17 @@ function hitsOf(c, infra) {
     const tech = TECH[key];
     // Canonical vérifie chaque faille pour ses propres paquets : son avis prime
     if (c.ubuntu?.[key]?.s === 'na') { out.push({ label: tech.label, version: '' }); continue; }
-    const v = tech.noVersion ? { status: 'maybe', range: null } : versionStatus(a.version, ranges);
-    (v.status === 'no' ? out : hits).push({ ...a, key, tech, label: tech.label, ranges, range: v.range, sure: v.status === 'yes', checkable: !tech.noVersion });
+    for (const u of a.units ?? [a]) {
+      const v = tech.noVersion ? { status: 'maybe', range: null } : versionStatus(u.version, ranges);
+      (v.status === 'no' ? out : hits).push({ ...u, key, tech, label: tech.label, ranges, range: v.range, sure: v.status === 'yes', checkable: !tech.noVersion });
+    }
   }
   for (const o of infra.others) {
-    const p = c.p.find(([v, name]) => { const x = low(name); const y = low(o.product); return vendorKey(v) === vendorKey(o.vendor) && (x.includes(y) || y.includes(x)); });
+    const y = low(o.product);
+    const p = c.p.find(([v, name]) => { const x = low(name); return x && y && (x.includes(y) || y.includes(x)) && vendorKey(v) === vendorKey(o.vendor); });
     if (!p) continue;
     const v = versionStatus(o.version, p[2]);
-    (v.status === 'no' ? out : hits).push({ ...o, key: `${o.vendor} ${o.product}`, tech: {}, label: `${o.vendor} ${o.product}`, ranges: p[2], range: v.range, sure: v.status === 'yes', checkable: true });
+    (v.status === 'no' ? out : hits).push({ ...o, key: `${o.vendor} ${o.product}`, tech: {}, label: o.label ?? `${o.vendor} ${o.product}`, ranges: p[2], range: v.range, sure: v.status === 'yes', checkable: true });
   }
   return { hits, out };
 }
@@ -502,6 +485,19 @@ export function analyze(flux, infra) {
   return { alerts: groupAlerts(alerts.filter((a) => !isDone(a))), done: groupAlerts(alerts.filter(isDone)), dropped, elsewhere: elsewhere.sort((a, b) => b.date.localeCompare(a.date)), total: flux.cves.length };
 }
 
+/** Machines touchées, réunies par produit et version. */
+function groupAssets(hits) {
+  const groups = new Map();
+  for (const h of hits) {
+    const check = h.checkable ? (h.sure ? 'version touchée' : 'version à vérifier') : '';
+    const version = h.checkable ? h.version ?? '' : '';
+    const id = [h.label, version, check].join('|');
+    if (!groups.has(id)) groups.set(id, { label: h.label, version, exp: h.exp, check, names: [] });
+    if (h.name && h.name !== h.label) groups.get(id).names.push(h.name);
+  }
+  return [...groups.values()];
+}
+
 /** Un même correctif règle plusieurs failles : une seule alerte, portée par la plus grave. */
 function groupAlerts(alerts) {
   const groups = new Map();
@@ -517,14 +513,17 @@ function groupAlerts(alerts) {
     const action = actionOf(c, hits, score, priority, fix);
     return {
       id: c.id, priority, score, title: titleOf(c, hits[0]), cvss: c.cvss, epss: c.epss, kev: c.kev, exploited: isExploited(c), fr: c.fr, text: c.text, ref: c.ref, published: c.published, also,
-      assets: hits.map((h) => ({ label: h.label, version: h.version, exp: h.exp, check: h.checkable ? (h.sure ? 'version touchée' : 'version à vérifier') : '' })),
+      assets: groupAssets(hits),
       analysis: analysisOf(c, hits, score), action: action.text, sla: action.sla, hunt: huntText, spl,
     };
   });
 }
 
 export const NOTHING = 'Aucune alerte critique pertinente détectée pour votre périmètre.';
-export const assetLine = (a) => a.assets.map((x) => `${x.label}${x.version ? ` ${x.version}` : ''}${x.check ? ` (${x.check})` : ''}`).join(', ');
+const namesFr = (n) => (n.length > 4 ? `${n.slice(0, 3).join(', ')} et ${n.length - 3} autres` : listFr(n));
+/** « Nginx 1.28.0 sur SRV-WEB-01 et SRV-WEB-02 » */
+export const assetText = (x) => `${x.label}${x.version ? ` ${x.version}` : ''}${x.names?.length ? ` sur ${namesFr(x.names)}` : ''}`;
+export const assetLine = (a) => a.assets.map((x) => `${assetText(x)}${x.check ? ` (${x.check})` : ''}`).join(' ; ');
 export const scoreLine = (a) => `CVSS : ${numFr(a.cvss)} | EPSS : ${pctFr(a.epss)} | CISA KEV : ${a.kev ? `Oui${a.kev.ransom ? ', rançongiciel' : ''}` : 'Non'}`;
 
 /** Texte prêt à coller dans un ticket ou un message, au format demandé par l'équipe SOC. */

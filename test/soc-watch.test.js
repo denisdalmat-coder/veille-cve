@@ -128,9 +128,10 @@ after(() => { hook.close(); child?.kill(); });
 
 /** Décrit l'infrastructure, active l'envoi, oublie une alerte connue : elle doit repartir une seule fois. */
 async function scenario(call, forget) {
+  await call('/api/settings', 'PUT', { auto_sync: false });
   await call('/api/soc'); // charge le relevé le plus récent, s'il y a une connexion : il ne changera plus pendant l'essai
   const { id } = await call('/api/channels', 'POST', { name: 'Essai', type: 'webhook', enabled: true, config: { url: hookUrl } });
-  await call('/api/soc', 'PUT', { techs: { fortigate: { exp: 'external', crit: 4 }, vcenter: { crit: 4 }, iis: { exp: 'external' }, aspnet: { exp: 'external' } } });
+  await call('/api/soc', 'PUT', { rows: [{ key: 'fortigate' }, { key: 'vcenter' }, { key: 'iis' }] });
   const s = await call('/api/soc/summary');
   assert.ok(s.described && s.counts.P1 > 0);
   await assert.rejects(call('/api/soc/watch', 'PUT', { enabled: true, level: 'P1', channel_ids: [] }), /au moins un canal/);

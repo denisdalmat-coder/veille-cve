@@ -5,7 +5,7 @@ import { ASSET_CSV_EXAMPLE } from '/shared/model.js';
 import { esc, hbars, hideTip, lineChart, stackedColumns, weatherIcon } from './charts.js';
 import { bindPc, loadPc, pcStrip } from './pc.js';
 import { bindNews, drawNews, loadNews } from './news.js';
-import { bindSoc, loadSoc, socHome, socWatchCard } from './soc.js';
+import { bindSoc, editInfra, loadSoc, socHome, socWatchCard } from './soc.js';
 
 /* =====================================================================
    État, utilitaires
@@ -292,14 +292,23 @@ async function refresh() {
 /* =====================================================================
    Météo, KPIs, périmètres
    ===================================================================== */
+/** Niveau affiché : jamais « calme » ou « modérée » tant que l'analyse SOC signale une urgence. L'indice, lui, n'est pas modifié. */
+function shownLevel(w) {
+  const n = state.filters.perimeter ? 0 : state.socUrgent ?? 0;
+  if (!n || !['calm', 'moderate'].includes(w.level)) return { ...LEVEL_BY_KEY[w.level], note: '' };
+  return {
+    ...LEVEL_BY_KEY.alert, advice: `L'analyse SOC signale ${n > 1 ? `${n} alertes urgentes` : 'une alerte urgente'} sur votre infrastructure : à traiter en premier.`,
+    note: "L'indice ne compte que les failles de la page « Vulnérabilités », pas les alertes de l'analyse SOC.",
+  };
+}
 function renderWeather(w) {
-  const lvl = LEVEL_BY_KEY[w.level];
+  const lvl = shownLevel(w);
   const el = $('#weather');
-  el.className = `sky ${w.level}`;
+  el.className = `sky ${lvl.key}`;
   const delta = w.previous_7d == null ? null : w.index - w.previous_7d;
   const deltaText = delta == null ? '' : delta === 0 ? 'Stable depuis 7 jours' : `${delta > 0 ? 'En hausse' : 'En baisse'} de ${Math.abs(delta)} point${Math.abs(delta) > 1 ? 's' : ''} en 7 jours`;
   el.innerHTML = `
-    ${weatherIcon(w.level)}
+    ${weatherIcon(lvl.key)}
     <h2>${esc(lvl.label)}</h2>
     <p class="sky-advice">${esc(lvl.advice)}</p>
     <p class="sky-index"><strong>${w.index}</strong> sur 100<span>${esc(deltaText)}</span></p>
@@ -308,7 +317,7 @@ function renderWeather(w) {
         <i class="scale-marker" style="left:${Math.min(100, Math.max(0, w.index))}%"></i></div>
       <div class="scale-labels"><span>Calme</span><span>Modérée</span><span>Alerte forte</span><span>Tempête</span></div>
     </div>
-    ${w.capped ? `<p class="sky-note">${esc(w.capped)}</p>` : ''}
+    ${w.capped || lvl.note ? `<p class="sky-note">${esc(lvl.note || w.capped)}</p>` : ''}
     <p class="sky-note"><a href="#v=method">Comprendre l'indice</a></p>`;
   const list = $('#contributors');
   list.innerHTML = w.contributors.length ? `<ol class="contributors">${w.contributors.map((c) => `
@@ -505,7 +514,7 @@ async function openReport() {
   listParams.set('page_size', '500');
   try {
     const [d, list] = await Promise.all([api(`/api/dashboard?${params}`), api(`/api/cves?${listParams}`)]);
-    const lvl = LEVEL_BY_KEY[d.weather.level];
+    const lvl = shownLevel(d.weather);
     const k = d.kpis;
     const delta = d.weather.previous_7d == null ? '' : ` (il y a 7 jours : ${d.weather.previous_7d})`;
     const table = (items) => `<table class="data-table"><thead><tr><th>CVE</th><th>Vulnérabilité</th><th>Priorité</th><th>SSVC</th><th>Statut / responsable</th><th>Échéance</th></tr></thead>
@@ -516,7 +525,7 @@ async function openReport() {
     $('#report').innerHTML = `
       <p class="muted">Rapport de veille des vulnérabilités · ${fmtDateTime(d.generated_at)}${state.filters.perimeter ? ` · ${esc(state.filters.perimeter)}` : ''}${state.meta.demo ? ' · données de démonstration' : ''}</p>
       <h1>${esc(lvl.label)} — indice ${d.weather.index} / 100</h1>
-      <p>${esc(lvl.advice)}${delta}</p>
+      <p>${esc(lvl.advice)}${delta}${lvl.note ? ` ${esc(lvl.note)}` : ''}</p>
       <dl class="report-kpis">
         <div><dt>Critiques ouvertes</dt><dd>${k.open_critical}</dd></div><div><dt>Exploitées</dt><dd>${k.exploited_open}</dd></div>
         <div><dt>SSVC Act</dt><dd>${k.ssvc_act_open}</dd></div><div><dt>Hors SLA</dt><dd>${k.overdue}</dd></div>
@@ -1069,7 +1078,7 @@ async function loadSources() {
 
     $('#assets-table').innerHTML = `<thead><tr><th>Actif</th><th>Éditeur / produit</th><th>Version</th><th>Périmètre</th><th>Exposition</th><th>Criticité</th><th class="num">CVE ouvertes</th></tr></thead>
       <tbody>${assets.map((a) => `<tr class="clickable" data-asset="${esc(a.id)}">
-        <td>${esc(a.name)}<span class="cell-sub mono">${esc(a.id)}</span></td><td>${esc(a.vendor)} · ${esc(a.product)}</td><td>${esc(a.version ?? '—')}</td>
+        <td>${esc(a.name)}${a.id.startsWith('soc:') ? '' : `<span class="cell-sub mono">${esc(a.id)}</span>`}</td><td>${esc(a.vendor)} · ${esc(a.product)}</td><td>${esc(a.version ?? '—')}</td>
         <td>${esc(a.perimeter)}</td><td>${esc(EXPOSURES[a.exposure]?.label)}</td><td>${esc(CRITICALITY[a.criticality]?.label)}</td>
         <td class="num">${a.open_count ?? '—'}</td></tr>`).join('')}</tbody>`;
 
@@ -1147,6 +1156,7 @@ function bindSources() {
     e.target.value = '';
     if (file) run(async () => fn(await file.text()));
   });
+  $('#btn-asset-edit').addEventListener('click', editInfra);
   $('#btn-asset-template').addEventListener('click', () => download('modele-inventaire.csv', `\ufeff${ASSET_CSV_EXAMPLE}`, 'text/csv;charset=utf-8'));
   $('#btn-asset-import').addEventListener('click', () => $('#asset-file').click());
   onFile('#asset-file', async (csv) => {
@@ -1258,9 +1268,13 @@ async function init() {
   bindChannelDialog();
   bindSources();
   $('#nav-pc').hidden = !globalThis.VEILLE_BACKEND;
-  bindPc({ api, toast, openAsset, refreshAll: async () => { await loadMeta(); buildFilterControls(); syncFormFromState(); refresh(); } });
+  const refreshAll = async () => { await loadMeta(); buildFilterControls(); syncFormFromState(); refresh(); };
+  bindPc({ api, toast, openAsset, refreshAll });
   bindNews({ api, toast, openDrawer, openReport: showReport, getAssets: () => state.meta.assets });
-  bindSoc({ api, toast, openReport: showReport, getAssets: () => state.meta.assets, isDemo: () => Boolean(state.meta.demo), showView });
+  bindSoc({
+    api, toast, openReport: showReport, showView, refreshAll,
+    onUrgent: (n) => { if (n === state.socUrgent) return; state.socUrgent = n; if (state.dashboard) renderWeather(state.dashboard.weather); },
+  });
   $('#drawer-backdrop').addEventListener('click', closeDetail);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').hidden && !$('dialog[open]')) closeDetail(); });
   window.addEventListener('hashchange', () => { applyHash(); refresh(); });

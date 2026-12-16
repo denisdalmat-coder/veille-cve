@@ -35,7 +35,8 @@
 
   <main id="main">
     <div class="demo-banner" id="demo-banner" hidden>
-      <p><strong>Vous regardez une démonstration.</strong> Les failles sont réelles ; les équipements, les statuts et les dates sont fictifs. <span data-pc-only>Analysez votre PC pour les remplacer par vos données.</span></p>
+      <p><strong>Vous regardez une démonstration.</strong> Les failles sont réelles ; les équipements, les statuts et les dates sont fictifs. Décrivez votre infrastructure<span data-pc-only> ou analysez votre PC</span> pour les remplacer par vos données.</p>
+      <a class="btn small" href="#v=soc">Décrire mon infrastructure</a>
       <a class="btn small" href="#v=pc" data-pc-only>Analyser mon PC</a>
     </div>
 
@@ -342,8 +343,9 @@
       </div>
       <section class="card">
         <header class="card-head row">
-          <div><h2>Inventaire des actifs</h2><p class="muted">Cliquez sur un actif pour voir ses vulnérabilités. L'import CSV ajoute ou met à jour les actifs ; la colonne CPE permet le rapprochement par version.</p></div>
+          <div><h2>Inventaire des actifs</h2><p class="muted">Cette liste sert à l'accueil, aux alertes et à l'analyse SOC. Cliquez sur un actif pour voir ses vulnérabilités. L'import CSV ajoute ou met à jour les actifs ; la colonne CPE ajoute à l'accueil toutes les failles de la version installée.</p></div>
           <div class="actions">
+            <button class="btn primary" type="button" id="btn-asset-edit">Modifier la liste</button>
             <button class="btn" type="button" id="btn-asset-template">Modèle CSV</button>
             <button class="btn" type="button" id="btn-asset-import">Importer un CSV…</button>
             <label class="checkline"><input type="checkbox" id="asset-replace"> Remplacer l'inventaire</label>
@@ -387,6 +389,8 @@
         <li><strong>Garde-fous :</strong> le rouge exige au moins une CVE Critique ouverte et l'orange au moins une CVE Élevée ouverte ; sinon le niveau est plafonné au cran inférieur.</li>
       </ul>
 
+      <p>L'indice ne compte que les failles de la page « Vulnérabilités ». Si l'analyse SOC signale une alerte P1, l'accueil affiche au moins « Alerte forte », sans changer l'indice.</p>
+
       <h2>3. Décision SSVC</h2>
       <p>Chaque CVE reçoit aussi une décision <strong>SSVC</strong> selon l'arbre « CISA Coordinator » 2.0.3 : <strong>Act</strong> (agir immédiatement), <strong>Attend</strong> (prendre en charge plus vite que le cycle normal), <strong>Track*</strong> (suivre de près) ou <strong>Track</strong> (cycle normal). Elle complète le score et n'entre pas dans l'indice météo.</p>
       <p>L'arbre est officiel, mais ses entrées sont <strong>estimées automatiquement</strong> : exploitation (KEV ou preuve de concept), automatisable (attaque réseau, peu complexe, sans privilège ni interaction d'après le CVSS), impact technique total (confidentialité et intégrité élevées), impact sur la mission (criticité de l'actif : vital = fort, important ou inconnu = moyen, sinon faible).</p>
@@ -396,7 +400,7 @@
       <p>Le <strong>score de protection</strong> est la moyenne pondérée des réglages vérifiables : conforme = 1, à améliorer = 0,5, à corriger = 0. Il ne tient pas compte des failles logicielles, présentées séparément. Les CVE d'un logiciel mis à jour ou désinstallé passent automatiquement à « Corrigé ».</p>
 
       <h2>5. Analyse SOC</h2>
-      <p>Les failles publiées depuis 30 jours et celles signalées comme exploitées depuis 90 jours sont croisées avec l'infrastructure que vous décrivez. Cette description reste sur votre poste. Le score est la somme de quatre critères :</p>
+      <p>Les failles publiées depuis 30 jours et celles signalées comme exploitées depuis 90 jours sont croisées avec votre inventaire, que vous pouvez remplir depuis cette page ou par un fichier CSV. Les logiciels de « Mon PC » n'y figurent pas : ils ont leur propre analyse, version par version. Si plusieurs machines ont le même produit, chacune est comparée avec sa version et la plus exposée fixe le score. Le score est la somme de quatre critères :</p>
       <table class="data-table">
         <thead><tr><th>Critère</th><th>Points</th><th>Calcul</th></tr></thead>
         <tbody>

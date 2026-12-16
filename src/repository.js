@@ -162,20 +162,20 @@ export function addNote(db, id, { author, body }, check = true) {
 export function importAssets(db, { csv, mode = 'merge' } = {}) {
   const { assets, errors } = parseAssetsCsv(csv);
   if (!assets.length) throw new HttpError(400, errors[0] ?? 'Aucun actif valide');
+  const removed = mode === 'replace' ? loadAssets(db).filter((a) => !assets.some((x) => x.id === a.id)).map((a) => a.id) : [];
+  return { imported: assets.length, removed: removed.length, linked: storeAssets(db, assets, removed), errors };
+}
+
+/** Écrit des équipements, en supprime d'autres, et rattache les nouveaux aux CVE déjà suivies (par nom). */
+export function storeAssets(db, assets, removed = []) {
   const ins = db.prepare(`INSERT INTO asset(id, name, vendor, product, version, cpe, perimeter, exposure, criticality, owner)
     VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, vendor=excluded.vendor, product=excluded.product,
     version=excluded.version, cpe=excluded.cpe, perimeter=excluded.perimeter, exposure=excluded.exposure, criticality=excluded.criticality, owner=excluded.owner`);
-  let removed = 0;
   let linked = 0;
   tx(db, () => {
-    if (mode === 'replace') {
-      const keep = new Set(assets.map((a) => a.id));
-      for (const a of loadAssets(db)) {
-        if (keep.has(a.id)) continue;
-        db.prepare('DELETE FROM cve_asset WHERE asset_id = ?').run(a.id);
-        db.prepare('DELETE FROM asset WHERE id = ?').run(a.id);
-        removed++;
-      }
+    for (const id of removed) {
+      db.prepare('DELETE FROM cve_asset WHERE asset_id = ?').run(id);
+      db.prepare('DELETE FROM asset WHERE id = ?').run(id);
     }
     for (const a of assets) ins.run(a.id, a.name, a.vendor, a.product, a.version, a.cpe, a.perimeter, a.exposure, a.criticality, a.owner);
     const link = db.prepare(`INSERT OR IGNORE INTO cve_asset(cve_id, asset_id, matched_by) VALUES (?, ?, 'import-inventaire')`);
@@ -183,7 +183,7 @@ export function importAssets(db, { csv, mode = 'merge' } = {}) {
       for (const a of assets) if (assetMatchesName(a, c.vendor, c.product)) linked += link.run(c.id, a.id).changes;
     }
   });
-  return { imported: assets.length, removed, linked, errors };
+  return linked;
 }
 
 /* ------------------------------------------------------------------ */

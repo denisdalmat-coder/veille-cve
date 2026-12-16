@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  EXAMPLE_INFRA, NOTHING, TECH, analyze, cleanInfra, infraFromAssets, isSoc, msrcFixes, scoreSoc, selectSoc, slimSoc, toMarkdown, ubuntuFixes, versionStatus,
+  EXAMPLE_INFRA, NOTHING, TECH, analyze, cleanInfra, isSoc, msrcFixes, scoreSoc, selectSoc, slimSoc, toMarkdown, ubuntuFixes, versionStatus,
 } from '../src/shared/soc.js';
 
 const cve = (over = {}) => ({
@@ -121,12 +121,6 @@ test('produit libre reconnu par éditeur et produit', () => {
   const c = cve({ t: {}, p: [['Progress', 'MOVEit Transfer', [['2026.0', '2026.0.4', 0]]]] });
   assert.equal(run([c], infra({}, {}, [{ vendor: 'Progress', product: 'MOVEit', exp: 'external' }])).alerts.length, 1);
   assert.equal(run([c], infra({}, {}, [{ vendor: 'Progress', product: 'MOVEit', version: '2026.0.4' }])).alerts.length, 0);
-});
-
-test("l'inventaire existant propose les technologies connues", () => {
-  const t = infraFromAssets([{ name: 'SRV-WEB', vendor: 'Nginx', product: 'nginx', version: '1.28.0', exposure: 'external', criticality: 3 }, { name: 'SRV-AD', vendor: 'Microsoft', product: 'Windows Server 2022', exposure: 'internal', criticality: 4 }]);
-  assert.equal(t.nginx.version, '1.28.0');
-  assert.equal(t.ws2022.crit, 4);
 });
 
 test('fiche NVD allégée et sélection', () => {

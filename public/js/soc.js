@@ -1,7 +1,8 @@
 /* Vue « Analyse SOC » : formulaire d'infrastructure, puis alertes P1 à P3 avec action, délai et requête de chasse. */
 import {
-  CONTROLS, EXAMPLE_INFRA, NOTHING, PRIORITIES, SOC_CRIT, SOC_EXPO, TECH, TECHS, analyze, assetLine, cleanInfra, infraFromAssets, scoreLine, toMarkdown,
+  CONTROLS, EXAMPLE_INFRA, NOTHING, PRIORITIES, SOC_CRIT, SOC_EXPO, TECH, TECHS, analyze, assetLine, scoreLine, toMarkdown,
 } from '/shared/soc.js';
+import { rowFor } from '/shared/infra.js';
 import { esc } from './charts.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -13,12 +14,13 @@ const nvd = (id) => link(`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(
 const LEVEL = { P1: 'critical', P2: 'high', P3: 'medium' };
 const PARTS = [['exploit', 'Exploitation', 40], ['impact', 'Importance de l\'actif', 25], ['exposure', 'Exposition réseau', 20], ['residual', 'Protections manquantes', 15]];
 
-let ctx = null; // { api, toast, openReport, getAssets, isDemo, showView }
+let ctx = null; // { api, toast, openReport, showView, refreshAll, onUrgent }
 let watch = null; // réglages de notification
 let focusId = null; // alerte à montrer, choisie depuis l'accueil
 let flux = null;
-let infra = null;
-let draft = null; // infrastructure en cours de saisie ; null quand les alertes sont affichées
+let saved = null; // { infra, rows, controls, demo } : état enregistré
+let draft = null; // { rows, removed, controls, touched } en cours de saisie ; null quand les alertes sont affichées
+let wantEdit = false; // arrivée depuis l'inventaire, pour modifier la liste
 let result = null;
 const ui = { filter: '', limit: 10 };
 
@@ -26,30 +28,34 @@ const ui = { filter: '', limit: 10 };
 
 const options = (list, cur) => Object.entries(list).sort(([a], [b]) => (Number(b) || 0) - (Number(a) || 0)).map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
-function assetRow(name, a, tech, key) {
-  return `<tr data-row="${esc(key)}"><td data-label="Technologie"><strong>${esc(name)}</strong></td>
-    <td data-label="Importance"><select name="crit" aria-label="Importance de ${esc(name)}">${options(SOC_CRIT, a.crit)}</select></td>
-    <td data-label="Accès réseau"><select name="exp" aria-label="Accès réseau de ${esc(name)}">${options(SOC_EXPO, a.exp)}</select></td>
-    <td data-label="Version">${tech?.noVersion ? '<span class="muted">Non nécessaire</span>' : `<input name="version" maxlength="30" value="${esc(a.version)}" placeholder="Inconnue" aria-label="Version de ${esc(name)}">`}</td>
-    <td><button type="button" class="btn ghost small" data-remove="${esc(key)}" aria-label="Retirer ${esc(name)}">Retirer</button></td></tr>`;
+const newDraft = () => ({ rows: structuredClone(saved.rows), removed: [], controls: { ...saved.controls }, touched: false });
+const has = (key) => draft.rows.some((r) => r.keys.includes(key));
+const noVersion = (r) => r.keys.length > 0 && r.keys.every((k) => TECH[k].noVersion);
+
+function rowHtml(r, i) {
+  const n = esc(r.name || r.label);
+  return `<tr data-row="${i}"><td data-label="Nom"><input name="name" maxlength="120" value="${esc(r.name)}" placeholder="${esc(r.label)}" aria-label="Nom de l'équipement"><span class="cell-sub">${esc(r.label)}</span></td>
+    <td data-label="Importance"><select name="crit" aria-label="Importance de ${n}">${options(SOC_CRIT, r.crit)}</select></td>
+    <td data-label="Accès réseau"><select name="exp" aria-label="Accès réseau de ${n}">${options(SOC_EXPO, r.exp)}</select></td>
+    <td data-label="Version">${noVersion(r) ? '<span class="muted">Non nécessaire</span>' : `<input name="version" maxlength="60" value="${esc(r.version)}" placeholder="Inconnue" aria-label="Version de ${n}">`}</td>
+    <td class="soc-row-actions"><button type="button" class="btn ghost small" data-copy="${i}" aria-label="Ajouter un équipement identique à ${n}">Dupliquer</button><button type="button" class="btn ghost small" data-remove="${i}" aria-label="Retirer ${n}">Retirer</button></td></tr>`;
 }
 function rowsHtml() {
-  const rows = [...Object.entries(draft.techs).map(([k, a]) => assetRow(TECH[k].label, a, TECH[k], k)), ...draft.others.map((o, i) => assetRow(`${o.vendor} ${o.product}`, o, null, `other:${i}`))];
-  if (!rows.length) return '<p class="muted">Cochez au moins une technologie ci-dessus.</p>';
-  return `<div class="table-wrap"><table class="data-table soc-assets"><thead><tr><th>Technologie</th><th>Importance</th><th>Accès réseau</th><th>Version installée</th><th><span class="sr-only">Retirer</span></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  if (!draft.rows.length) return '<p class="muted">Cochez au moins une technologie ci-dessus.</p>';
+  return `<div class="table-wrap"><table class="data-table soc-assets"><thead><tr><th>Équipement</th><th>Importance</th><th>Accès réseau</th><th>Version installée</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${draft.rows.map(rowHtml).join('')}</tbody></table></div>`;
 }
 function formHtml() {
   const groups = [...new Set(TECHS.map((t) => t.group))];
-  const own = !ctx.isDemo() && Object.keys(infraFromAssets(ctx.getAssets())).length > 0;
   return `<form id="soc-form" class="pc-body" autocomplete="off">
+    ${saved.demo ? '<p class="stale" role="status">À l\'enregistrement, vos équipements remplaceront ceux de la démonstration, avec leurs failles fictives.</p>' : ''}
     <section class="card">
-      <header class="card-head row"><div><h2>1. Ce que vous utilisez</h2><p class="muted">Seules les failles de ces produits seront analysées. Votre description reste sur ce poste.</p></div>
-        <div class="actions">${own ? '<button type="button" class="btn" data-fill="assets">Reprendre mon inventaire</button>' : ''}<button type="button" class="btn" data-fill="example">Remplir avec un exemple</button></div></header>
-      ${groups.map((g) => `<fieldset class="chips soc-group"><legend>${esc(g)}</legend>${TECHS.filter((t) => t.group === g).map((t) => `<label class="chip"><input type="checkbox" name="tech" value="${t.key}" ${draft.techs[t.key] ? 'checked' : ''}>${esc(t.label)}</label>`).join('')}</fieldset>`).join('')}
-      <div class="soc-other"><label>Autre éditeur<input id="soc-vendor" maxlength="60" placeholder="ex. Progress"></label><label>Produit<input id="soc-product" maxlength="60" placeholder="ex. MOVEit Transfer"></label><button type="button" class="btn" data-add>Ajouter ce produit</button></div>
+      <header class="card-head row"><div><h2>1. Ce que vous utilisez</h2><p class="muted">Cette liste est aussi votre inventaire : elle sert à l'accueil, aux alertes et à l'analyse SOC. Pour un grand parc, <a href="#v=sources">importez un fichier CSV</a>.</p></div>
+        <div class="actions"><button type="button" class="btn" data-fill>Remplir avec un exemple</button></div></header>
+      ${groups.map((g) => `<fieldset class="chips soc-group"><legend>${esc(g)}</legend>${TECHS.filter((t) => t.group === g).map((t) => `<label class="chip"><input type="checkbox" name="tech" value="${t.key}" ${has(t.key) ? 'checked' : ''}>${esc(t.label)}</label>`).join('')}</fieldset>`).join('')}
+      <div class="soc-other"><label>Autre éditeur<input id="soc-vendor" maxlength="80" placeholder="ex. Progress"></label><label>Produit<input id="soc-product" maxlength="120" placeholder="ex. MOVEit Transfer"></label><button type="button" class="btn" data-add>Ajouter ce produit</button></div>
     </section>
     <section class="card">
-      <header class="card-head"><h2>2. Importance et exposition</h2><p class="muted">La version permet d'écarter les failles qui ne vous concernent pas. Sans version, la faille reste affichée « à vérifier ».</p></header>
+      <header class="card-head"><h2>2. Vos équipements</h2><p class="muted">La version permet d'écarter les failles qui ne vous concernent pas. Sans version, la faille reste affichée « à vérifier ».</p></header>
       <div id="soc-rows">${rowsHtml()}</div>
     </section>
     <section class="card">
@@ -57,7 +63,7 @@ function formHtml() {
       <div class="soc-controls">${Object.entries(CONTROLS).map(([k, l]) => `<label class="checkline"><input type="checkbox" name="control" value="${k}" ${draft.controls[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
     </section>
     <p class="form-error" id="soc-error" role="alert"></p>
-    <div class="actions"><button type="submit" class="btn primary">Enregistrer et analyser</button>${infra ? '<button type="button" class="btn ghost" data-cancel>Annuler</button>' : ''}</div>
+    <div class="actions"><button type="submit" class="btn primary">Enregistrer et analyser</button>${saved.infra ? '<button type="button" class="btn ghost" data-cancel>Annuler</button>' : ''}</div>
   </form>`;
 }
 
@@ -122,8 +128,8 @@ function render() {
   $('#soc-copy').hidden = editing;
   $('#soc-report').hidden = editing;
   $('#soc-sub').textContent = editing ? 'Décrivez votre infrastructure pour ne garder que les failles qui vous concernent'
-    : `${plural(Object.keys(infra.techs).length + infra.others.length, 'technologie suivie', 'technologies suivies')}. Failles relevées le ${new Date(flux.generated_at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`;
-  if (!editing) result = analyze(flux, infra);
+    : `${plural(saved.rows.length, 'équipement suivi', 'équipements suivis')}. Failles relevées le ${new Date(flux.generated_at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`;
+  if (!editing) result = analyze(flux, saved.infra);
   if (!editing && focusId) { ui.filter = ''; ui.limit = Math.max(10, result.alerts.findIndex((a) => a.id === focusId) + 1); }
   $('#soc-body').innerHTML = editing ? formHtml() : resultHtml();
   if (editing || !focusId) return;
@@ -142,6 +148,7 @@ export async function socHome() {
   const invite = $('#soc-invite');
   const badge = $('#nav-soc');
   const urgent = s?.described ? s.counts.P1 : 0;
+  if (s) ctx.onUrgent(urgent);
   home.hidden = !s?.described;
   invite.hidden = !s || s.described;
   badge.hidden = !urgent;
@@ -182,34 +189,41 @@ export async function socWatchCard(channels) {
       <p class="form-error" role="alert"></p>
       <button type="submit" class="btn primary">Enregistrer</button>
     </form>
-    <p class="note">Le message contient le nom des produits concernés et leur version. Le relevé des failles est actualisé deux fois par jour${globalThis.VEILLE_BACKEND ? '. La surveillance fonctionne tant que l\'application est ouverte' : ''}.</p>
+    <p class="note">Le message contient le nom des équipements concernés, leur produit et leur version. Le relevé des failles est actualisé deux fois par jour${globalThis.VEILLE_BACKEND ? '. La surveillance fonctionne tant que l\'application est ouverte' : ''}.</p>
     ${w.log.length ? `<h3>Derniers envois</h3><ul class="plain">${w.log.slice(0, 5).map((e) => `<li>${new Date(e.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}, ${plural(e.ids.length, 'alerte')} : ${e.ids.slice(0, 4).map(nvd).join(', ')}${e.ids.length > 4 ? '…' : ''}<span class="cell-sub">${esc(SENT[e.status] ?? e.status)}${e.channels.length ? ` à ${esc(e.channels.join(', '))}` : ''}${e.error ? ` (${esc(e.error)})` : ''}</span></li>`).join('')}</ul>` : ''}`;
 }
 
 export async function loadSoc() {
-  if (draft && flux) return; // saisie en cours : ne rien effacer
+  if (draft?.touched) { wantEdit = false; return; } // saisie en cours : ne rien effacer
   try {
     if (!flux) $('#soc-body').innerHTML = '<p class="muted">Chargement des failles…</p>';
     const d = await ctx.api('/api/soc');
     flux = d.flux;
-    infra = cleanInfra(d.infra);
+    saved = d;
     watch = d.watch;
-    draft = infra ? null : cleanInfra({});
+    draft = saved.infra && !wantEdit ? null : newDraft();
+    wantEdit = false;
     render();
   } catch (err) { $('#soc-body').innerHTML = `<section class="card"><p>L'analyse n'a pas pu être chargée : ${esc(err.message)}</p></section>`; }
 }
 
 /* ------------------------------ Actions ------------------------------ */
 
-async function store(next) {
-  infra = cleanInfra((await ctx.api('/api/soc', { method: 'PUT', body: next })).infra);
-  socHome();
-}
+/** Ouvre la liste en modification depuis une autre page. */
+export function editInfra() { wantEdit = true; ctx.showView('soc'); window.scrollTo({ top: 0 }); }
 async function copy(text, message) {
   try { await navigator.clipboard.writeText(text); ctx.toast(message); } catch { ctx.toast('Copie refusée par le navigateur. Sélectionnez le texte à la main.'); }
 }
-const refreshRows = () => { $('#soc-rows').innerHTML = rowsHtml(); };
-const entryOf = (key) => (key.startsWith('other:') ? draft.others[Number(key.slice(6))] : draft.techs[key]);
+const refreshRows = () => {
+  draft.touched = true;
+  $('#soc-rows').innerHTML = rowsHtml();
+  for (const i of document.querySelectorAll('#soc-form [name="tech"]')) i.checked = has(i.value);
+};
+function dropRows(test) {
+  draft.removed.push(...draft.rows.filter((r, i) => test(r, i) && r.id).map((r) => r.id));
+  draft.rows = draft.rows.filter((r, i) => !test(r, i));
+  refreshRows();
+}
 
 function reportHtml() {
   const count = (p) => result.alerts.filter((a) => a.priority === p).length;
@@ -238,26 +252,30 @@ export function bindSoc(deps) {
       socHome();
     } catch (err) { $('.form-error', f).textContent = err.message; }
   });
-  $('#soc-edit').addEventListener('click', () => { if (!infra) return; draft = cleanInfra(infra); render(); window.scrollTo({ top: 0 }); });
+  $('#soc-edit').addEventListener('click', () => { if (!saved) return; draft = newDraft(); render(); window.scrollTo({ top: 0 }); });
   $('#soc-copy').addEventListener('click', () => { if (result) copy(toMarkdown(result.alerts), 'Alertes copiées, prêtes à coller dans un ticket.'); });
   $('#soc-report').addEventListener('click', () => { if (result) ctx.openReport(reportHtml()); });
   view.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.fill) {
-      const done = draft.done;
-      draft = cleanInfra(b.dataset.fill === 'example' ? EXAMPLE_INFRA : { ...draft, techs: { ...draft.techs, ...infraFromAssets(ctx.getAssets()) } });
-      draft.done = done;
+    if ('fill' in b.dataset) {
+      for (const key of Object.keys(EXAMPLE_INFRA.techs)) if (!has(key)) draft.rows.push(rowFor(key));
+      Object.assign(draft.controls, EXAMPLE_INFRA.controls);
+      draft.touched = true;
       render();
-    } else if (b.dataset.remove) {
-      if (b.dataset.remove.startsWith('other:')) draft.others.splice(Number(b.dataset.remove.slice(6)), 1);
-      else { delete draft.techs[b.dataset.remove]; $(`#soc-form input[value="${b.dataset.remove}"]`).checked = false; }
+    } else if (b.dataset.remove) dropRows((r, i) => i === Number(b.dataset.remove));
+    else if (b.dataset.copy) {
+      const at = Number(b.dataset.copy);
+      const src = draft.rows[at];
+      // Un nom propre à la machine ne se copie pas : la nouvelle ligne attend le sien
+      draft.rows.splice(at + 1, 0, { ...src, id: null, key: src.key ?? src.keys[0], keys: src.keys.slice(0, 1), label: src.keys.length ? TECH[src.keys[0]].label : src.label, name: '' });
       refreshRows();
+      $(`[data-row="${at + 1}"] [name="name"]`).focus();
     } else if ('add' in b.dataset) {
       const vendor = $('#soc-vendor').value.trim();
       const product = $('#soc-product').value.trim();
       if (!vendor || !product) { ctx.toast("Indiquez l'éditeur et le produit."); return; }
-      draft = cleanInfra({ ...draft, others: [...draft.others, { vendor, product }] });
+      draft.rows.push({ id: null, keys: [], name: `${vendor} ${product}`, vendor, product, label: `${vendor} ${product}`, version: '', crit: 3, exp: 'internal' });
       $('#soc-vendor').value = ''; $('#soc-product').value = '';
       refreshRows();
     } else if ('cancel' in b.dataset) { draft = null; render(); } else if (b.dataset.filter) {
@@ -269,24 +287,36 @@ export function bindSoc(deps) {
       copy(b.parentElement.querySelector('pre').textContent, 'Requête copiée.');
     } else if (b.dataset.done) {
       const { id } = b.closest('[data-id]').dataset;
-      const done = { ...infra.done };
       const alert = [...result.alerts, ...result.done].find((a) => a.id === id);
-      for (const x of [id, ...alert.also.map((a) => a.id)]) { if (b.dataset.done === 'on') done[x] = new Date().toISOString().slice(0, 10); else delete done[x]; }
-      try { await store({ ...infra, done }); render(); ctx.toast(b.dataset.done === 'on' ? `${id} marquée comme traitée.` : `${id} remise à traiter.`); } catch (err) { ctx.toast(err.message); }
+      const body = { ids: [id, ...alert.also.map((a) => a.id)], done: b.dataset.done === 'on' };
+      try { saved.infra = (await ctx.api('/api/soc/done', { method: 'PUT', body })).infra; socHome(); render(); ctx.toast(b.dataset.done === 'on' ? `${id} marquée comme traitée.` : `${id} remise à traiter.`); } catch (err) { ctx.toast(err.message); }
     }
   });
   view.addEventListener('change', (e) => {
     const { name, value, checked } = e.target;
     if (!draft) return;
     if (name === 'tech') {
-      if (checked) draft.techs[value] = cleanInfra({ techs: { [value]: {} } }).techs[value]; else delete draft.techs[value];
-      refreshRows();
-    } else if (name === 'control') draft.controls[value] = checked;
-    else { const row = e.target.closest('[data-row]'); if (row) entryOf(row.dataset.row)[name] = name === 'crit' ? Number(value) : value; }
+      if (checked) { draft.rows.push(rowFor(value)); refreshRows(); } else dropRows((r) => r.keys.includes(value));
+    } else {
+      const row = e.target.closest('[data-row]');
+      if (name === 'control') draft.controls[value] = checked;
+      else if (row) draft.rows[Number(row.dataset.row)][name] = name === 'crit' ? Number(value) : value.trim();
+      draft.touched = true;
+    }
   });
   view.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!Object.keys(draft.techs).length && !draft.others.length) { $('#soc-error').textContent = 'Choisissez au moins une technologie.'; return; }
-    try { await store(draft); draft = null; ui.filter = ''; ui.limit = 10; render(); window.scrollTo({ top: 0 }); } catch (err) { $('#soc-error').textContent = err.message; }
+    if (!draft.rows.length) { $('#soc-error').textContent = 'Choisissez au moins une technologie.'; return; }
+    const gone = saved.rows.filter((r) => draft.removed.includes(r.id)).map((r) => r.name);
+    if (gone.length && !confirm(`Retirer ${plural(gone.length, 'équipement')} de votre inventaire ?\n${gone.slice(0, 8).join('\n')}${gone.length > 8 ? '\n…' : ''}`)) return;
+    try {
+      const { rows, removed, controls } = draft;
+      Object.assign(saved, await ctx.api('/api/soc', { method: 'PUT', body: { rows, removed, controls } }));
+      draft = null; ui.filter = ''; ui.limit = 10;
+      render();
+      window.scrollTo({ top: 0 });
+      socHome();
+      ctx.refreshAll();
+    } catch (err) { $('#soc-error').textContent = err.message; }
   });
 }
