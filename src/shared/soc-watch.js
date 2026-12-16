@@ -28,12 +28,12 @@ export function cleanWatch(raw) {
   };
 }
 
-/** Priorité de chaque faille qui concerne l'infrastructure, y compris celles regroupées sous une autre ou déjà traitées. */
+/** Priorité de chaque faille qui concerne l'infrastructure, y compris celles regroupées sous une autre, traitées ou acceptées. */
 function levelsOf(flux, infra) {
   const out = {};
   if (!infra) return out;
   const r = analyze(flux, infra);
-  for (const a of [...r.alerts, ...r.done]) for (const x of [a, ...a.also]) out[x.id] = x.priority;
+  for (const a of [...r.alerts, ...r.accepted, ...r.done]) for (const x of [a, ...a.also]) out[x.id] = x.priority;
   return out;
 }
 const merge = (seen, levels) => {
@@ -111,11 +111,12 @@ export const publicWatch = ({ seen, ...w }) => w;
 /** Ce que l'accueil affiche. */
 export function socSummary(flux, infra, watch) {
   if (!infra) return { described: false, watch: publicWatch(watch) };
-  const { alerts } = analyze(flux, infra);
+  const { alerts, accepted } = analyze(flux, infra);
   return {
     described: true, generated_at: flux.generated_at, watch: publicWatch(watch),
     counts: Object.fromEntries(Object.keys(TIER).map((p) => [p, alerts.filter((a) => a.priority === p).length])),
-    top: alerts.filter((a) => a.priority === 'P1').slice(0, 3)
-      .map((a) => ({ id: a.id, title: a.title, priority: a.priority, total: a.score.total, sla: a.sla, exploited: a.exploited, assets: a.assets.map((x) => x.label) })),
+    late: alerts.filter((a) => a.follow.late).length, back: alerts.filter((a) => a.follow.back).length, accepted: accepted.length,
+    top: alerts.filter((a) => a.priority === 'P1' || a.follow.late || a.follow.back).slice(0, 3)
+      .map((a) => ({ id: a.id, title: a.title, priority: a.priority, total: a.score.total, sla: a.sla, exploited: a.exploited, owner: a.follow.owner, due: a.follow.due, late: a.follow.late, back: a.follow.back, assets: a.assets.map((x) => x.label) })),
   };
 }

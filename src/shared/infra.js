@@ -62,7 +62,7 @@ export function rowFor(key) {
 }
 
 /** Infrastructure à analyser ; null si aucun équipement n'est déclaré. */
-export function infraOf(rows, { controls, done }) {
+export function infraOf(rows, { controls, done, follow = {} }) {
   if (!rows.length) return null;
   const techs = {};
   const others = [];
@@ -76,7 +76,7 @@ export function infraOf(rows, { controls, done }) {
       t.units.push(unit);
     }
   }
-  return { techs, others, controls, done };
+  return { techs, others, controls, done, follow };
 }
 
 /** Équipements à écrire et à supprimer. Ce que le formulaire ne montre pas (périmètre, CPE, responsable) est conservé. */

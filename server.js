@@ -14,9 +14,10 @@ import { SOURCES, runSync, syncState } from './src/ingest/sync.js';
 import { clearDemo, fictionalIds, initDb, isBlank, seedDemo } from './src/seed.js';
 import { DEFAULT_SLA_DAYS } from './src/shared/scoring.js';
 import { NEWS_URL, isNews, newest } from './src/shared/news.js';
-import { SOC_URL, cleanInfra, isSoc } from './src/shared/soc.js';
+import { SOC_URL, analyze, cleanInfra, isSoc } from './src/shared/soc.js';
 import { applyRows, infraOf, legacyRows, rowsOf } from './src/shared/infra.js';
 import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from './src/shared/soc-watch.js';
+import { saveFollow } from './src/shared/soc-follow.js';
 import { visitState } from './src/shared/visit.js';
 
 const db = openDb(config.dbPath);
@@ -134,7 +135,7 @@ async function loadFlux({ online = true } = {}) {
   return fluxCache;
 }
 const socSaved = () => cleanInfra(getSetting(db, 'soc_infra') ?? {});
-const saveSoc = ({ controls, done }) => setSetting(db, 'soc_infra', { controls, done, shared: true });
+const saveSoc = ({ controls, done, follow }) => setSetting(db, 'soc_infra', { controls, done, follow, shared: true });
 const socRows = () => rowsOf(loadAssets(db), fictionalIds(db));
 const socInfra = () => infraOf(socRows(), socSaved());
 const socWatch = () => cleanWatch(getSetting(db, 'soc_watch'));
@@ -194,6 +195,15 @@ route('PUT', '/api/soc/done', async ({ req }) => {
   const s = socSaved();
   for (const id of Array.isArray(ids) ? ids : []) { if (done) s.done[id] = new Date().toISOString().slice(0, 10); else delete s.done[id]; }
   saveSoc(cleanInfra(s));
+  return { infra: socInfra() };
+});
+/** Responsable, échéance, risque accepté. */
+route('PUT', '/api/soc/follow', async ({ req }) => {
+  const body = await readJson(req);
+  const flux = await loadFlux();
+  if (!socInfra()) throw new HttpError(409, "Décrivez d'abord votre infrastructure.");
+  const s = socSaved();
+  saveSoc({ ...s, follow: saveFollow(s.follow, analyze(flux, socInfra()), body) });
   return { infra: socInfra() };
 });
 route('GET', '/api/soc/summary', async () => socSummary(await loadFlux(), socInfra(), socWatch()));

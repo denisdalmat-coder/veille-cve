@@ -96,10 +96,15 @@ async function scenario(call, imported) {
   const top = (await call('/api/soc/summary')).top[0];
   assert.equal((await call('/api/soc/done', 'PUT', { ids: [top.id], done: true })).infra.done[top.id].length, 10);
 
+  // Responsable et risque accepté
+  const next = (await call('/api/soc/summary')).top[0];
+  assert.equal((await call('/api/soc/follow', 'PUT', { id: next.id, action: 'assign', owner: 'Réseau', due: '2020-01-01' })).infra.follow[next.id].owner, 'Réseau');
+  assert.equal((await call('/api/soc/summary')).late, 1);
+  await assert.rejects(call('/api/soc/follow', 'PUT', { id: next.id, action: 'accept' }), /pourquoi/);
   // Retrait depuis le formulaire : l'inventaire suit, le suivi est conservé
   s = await call('/api/soc', 'PUT', { rows: s.rows, removed: ['vc'], controls: s.controls });
   assert.deepEqual((await call('/api/meta')).assets.map((a) => a.id).sort(), ['soc:fortigate', 'soc:iis']);
-  assert.ok(s.infra.done[top.id]);
+  assert.ok(s.infra.done[top.id] && s.infra.follow[next.id]);
   await assert.rejects(call('/api/soc', 'PUT', { techs: {} }), /invalide/);
 }
 

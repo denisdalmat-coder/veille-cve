@@ -3,6 +3,7 @@ import {
   CONTROLS, EXAMPLE_INFRA, NOTHING, PRIORITIES, SOC_CRIT, SOC_EXPO, TECH, TECHS, analyze, assetLine, scoreLine, toMarkdown,
 } from '/shared/soc.js';
 import { rowFor } from '/shared/infra.js';
+import { acceptText, addDays, daysBetween, followText, localDay } from '/shared/soc-follow.js';
 import { esc } from './charts.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -22,7 +23,8 @@ let saved = null; // { infra, rows, controls, demo } : état enregistré
 let draft = null; // { rows, removed, controls, touched } en cours de saisie ; null quand les alertes sont affichées
 let wantEdit = false; // arrivée depuis l'inventaire, pour modifier la liste
 let result = null;
-const ui = { filter: '', limit: 10 };
+const ui = { filter: '', late: false, owner: '', limit: 10 };
+const NOBODY = '-'; // filtre « sans responsable »
 
 /* ------------------------------ Formulaire ------------------------------ */
 
@@ -69,6 +71,22 @@ function formHtml() {
 
 /* ------------------------------ Alertes ------------------------------ */
 
+/** « dans 2 jours », « 3 jours de retard » */
+function dueText(due) {
+  const n = daysBetween(localDay(), due);
+  return n < 0 ? `${plural(-n, 'jour')} de retard` : n === 0 ? "aujourd'hui" : n === 1 ? 'demain' : `dans ${n} jours`;
+}
+/** Une alerte acceptée est revenue : dire pourquoi. */
+function backHtml({ follow: { back, accept } }) {
+  if (!back) return '';
+  return `<p class="soc-back"><strong>${back === 'expired' ? `L'acceptation du risque a pris fin le ${day(accept.until)}.` : "La faille s'est aggravée depuis que le risque a été accepté."}</strong> ${esc(acceptText(accept))}</p>`;
+}
+function slaHtml(a, done) {
+  const { due, late } = a.follow;
+  if (due && !done) return `<p class="soc-sla${late ? ' late' : ''}"><small>Échéance le ${day(due)}</small>${dueText(due)}</p>`;
+  return `<p class="soc-sla"><small>${a.sla === 'Dès parution' ? 'Correctif à installer' : 'À traiter sous'}</small>${esc(a.sla)}</p>`;
+}
+
 function alertHtml(a, done = false) {
   return `<li class="card soc-alert ${a.priority}" data-id="${a.id}">
     <header>
@@ -76,9 +94,11 @@ function alertHtml(a, done = false) {
       <div><h3>${esc(a.title)}</h3>
         <p class="cell-sub">${nvd(a.id)}, publiée le ${day(a.published)}. ${esc(scoreLine(a).replaceAll(' | ', ', ').replaceAll(' : ', ' '))}</p>
         ${a.exploited || a.fr ? `<div class="tags">${a.exploited ? '<span class="tag kev">Attaques constatées</span>' : ''}${a.kev?.ransom ? '<span class="tag ransom">Rançongiciel</span>' : ''}${a.fr ? `<span class="tag">${link(a.fr.url, a.fr.alert ? 'Alerte du CERT-FR' : 'Avis du CERT-FR')}</span>` : ''}</div>` : ''}</div>
-      <p class="soc-sla"><small>${a.sla === 'Dès parution' ? 'Correctif à installer' : 'À traiter sous'}</small>${esc(a.sla)}</p>
+      ${slaHtml(a, done)}
     </header>
+    ${done ? '' : backHtml(a)}
     <dl class="soc-facts">
+      ${a.follow.owner ? `<dt>Suivi</dt><dd>Confiée à <strong>${esc(a.follow.owner)}</strong></dd>` : ''}
       <dt>Chez vous</dt><dd>${esc(assetLine(a))}</dd>
       <dt>Menace</dt><dd>${esc(a.analysis)}</dd>
       <dt>Action</dt><dd><strong>${esc(a.action)}</strong></dd>
@@ -87,15 +107,35 @@ function alertHtml(a, done = false) {
     <details class="more"><summary>Requête de chasse Splunk</summary><p>${esc(a.hunt)}</p><pre class="formula">${esc(a.spl)}</pre><button type="button" class="btn small" data-copy-spl>Copier la requête</button></details>
     <details class="more"><summary>Détail du score</summary><div class="breakdown soc-breakdown">${PARTS.map(([k, l, max]) => `<div class="bd-row"><span>${l}</span><span class="meter"><span style="width:${(a.score.parts[k] / max) * 100}%"></span></span><span class="v">${a.score.parts[k]} sur ${max}</span></div>`).join('')}</div>
       ${a.score.floor ? '<p class="note">Score relevé à 80 : faille exploitée, accessible depuis Internet et sans compte.</p>' : ''}<p class="note" lang="en">${esc(a.text)}</p>${a.ref ? `<p class="note">${link(a.ref, 'Bulletin de référence')}</p>` : ''}</details>
-    <div class="actions"><button type="button" class="btn small" data-done="${done ? 'off' : 'on'}">${done ? 'Remettre à traiter' : 'Marquer comme traitée'}</button></div>
+    <div class="actions">${done ? '<button type="button" class="btn small" data-done="off">Remettre à traiter</button>' : `<button type="button" class="btn small" data-follow="assign">${a.follow.owner || a.follow.due ? 'Modifier le suivi' : 'Attribuer'}</button><button type="button" class="btn small" data-follow="accept">Accepter le risque</button><button type="button" class="btn small" data-done="on">Marquer comme traitée</button>`}</div>
   </li>`;
 }
 
 function listHtml() {
-  const rows = result.alerts.filter((a) => !ui.filter || a.priority === ui.filter);
-  if (!result.alerts.length) return `<section class="card"><h2>${NOTHING}</h2><p class="muted">${result.done.length ? 'Toutes les alertes ont été marquées comme traitées.' : 'Vérifiez que votre description est complète : un produit oublié n\'est pas surveillé.'}</p></section>`;
+  const rows = result.alerts.filter((a) => (!ui.filter || a.priority === ui.filter) && (!ui.late || a.follow.late) && (!ui.owner || (ui.owner === NOBODY ? !a.follow.owner : a.follow.owner === ui.owner)));
+  if (!result.alerts.length) return `<section class="card"><h2>${NOTHING}</h2><p class="muted">${result.done.length || result.accepted.length ? 'Toutes les alertes ont été traitées, ou leur risque accepté.' : 'Vérifiez que votre description est complète : un produit oublié n\'est pas surveillé.'}</p></section>`;
+  if (!rows.length) return '<p class="card muted">Aucune alerte ne correspond à ces filtres.</p>';
   return `<ol class="soc-list">${rows.slice(0, ui.limit).map((a) => alertHtml(a)).join('')}</ol>
     ${rows.length > ui.limit ? `<button type="button" class="btn" data-more>Afficher la suite (${rows.length - ui.limit})</button>` : ''}`;
+}
+
+const ownersOf = () => [...new Set(result.alerts.map((a) => a.follow.owner).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+/** Filtres de suivi ; inutiles tant que rien n'est attribué. */
+function followBar() {
+  const owners = ownersOf();
+  const late = result.alerts.filter((a) => a.follow.late).length;
+  if (ui.owner && ui.owner !== NOBODY && !owners.includes(ui.owner)) ui.owner = '';
+  if (!late) ui.late = false;
+  if (!owners.length && !result.alerts.some((a) => a.follow.due)) { ui.owner = ''; return ''; }
+  return `<div class="soc-bar"><label>Responsable <select name="soc-owner"><option value="">Tous</option><option value="${NOBODY}" ${ui.owner === NOBODY ? 'selected' : ''}>Sans responsable</option>${owners.map((o) => `<option value="${esc(o)}" ${o === ui.owner ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+    ${late ? `<label class="checkline"><input type="checkbox" name="soc-late" ${ui.late ? 'checked' : ''}> En retard seulement (${late})</label>` : '<span class="muted">Aucune échéance dépassée</span>'}</div>`;
+}
+
+function acceptedHtml() {
+  if (!result.accepted.length) return '';
+  return `<section class="card" id="soc-accepted"><header class="card-head"><h2>${plural(result.accepted.length, 'risque accepté', 'risques acceptés')}</h2><p class="muted">L'alerte revient après la date de fin, ou plus tôt si la faille s'aggrave</p></header>
+    <ul class="soc-accepted">${[...result.accepted].sort((a, b) => a.follow.accept.until.localeCompare(b.follow.accept.until)).map((a) => `<li data-id="${a.id}"><div><strong>${a.priority}, ${esc(a.title)}</strong><span class="cell-sub">${nvd(a.id)}${a.also.length ? `, et ${plural(a.also.length, 'autre faille', 'autres failles')} du même correctif` : ''}</span><p>${esc(acceptText(a.follow.accept))}</p></div>
+      <div class="actions"><button type="button" class="btn small" data-follow="accept">Modifier</button><button type="button" class="btn small" data-follow="resume">Ne plus accepter</button></div></li>`).join('')}</ul></section>`;
 }
 
 function droppedHtml() {
@@ -115,7 +155,9 @@ function resultHtml() {
   const age = Math.floor((Date.now() - Date.parse(flux.generated_at)) / 86400000);
   return `${age >= 3 ? `<p class="stale" role="status"><strong>Ces données ont ${plural(age, 'jour')}.</strong> La collecte quotidienne n'a pas pu être lue ; le dernier relevé disponible est utilisé.</p>` : ''}
     <div class="soc-counts" role="group" aria-label="Filtrer par priorité">${Object.entries(PRIORITIES).map(([p, { label, min }]) => `<button type="button" class="soc-count" data-filter="${p}" aria-pressed="${ui.filter === p}"><span><i class="dot ${LEVEL[p]}"></i> ${p}, ${label.toLowerCase()}</span><strong>${count(p)}</strong><small>score de ${min} ou plus</small></button>`).join('')}</div>
+    ${followBar()}
     <div id="soc-list">${listHtml()}</div>
+    ${acceptedHtml()}
     <p class="soc-watch-line">${watchText(watch)} <a href="#v=alerts">${watch?.enabled ? 'Modifier' : 'Être prévenu des nouvelles alertes'}</a></p>
     ${result.done.length ? `<details class="card soc-done"><summary>${plural(result.done.length, 'alerte traitée', 'alertes traitées')}</summary><ol class="soc-list">${result.done.map((a) => alertHtml(a, true)).join('')}</ol></details>` : ''}
     ${droppedHtml()}
@@ -130,7 +172,7 @@ function render() {
   $('#soc-sub').textContent = editing ? 'Décrivez votre infrastructure pour ne garder que les failles qui vous concernent'
     : `${plural(saved.rows.length, 'équipement suivi', 'équipements suivis')}. Failles relevées le ${new Date(flux.generated_at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`;
   if (!editing) result = analyze(flux, saved.infra);
-  if (!editing && focusId) { ui.filter = ''; ui.limit = Math.max(10, result.alerts.findIndex((a) => a.id === focusId) + 1); }
+  if (!editing && focusId) { ui.filter = ''; ui.late = false; ui.owner = ''; ui.limit = Math.max(10, result.alerts.findIndex((a) => a.id === focusId) + 1); }
   $('#soc-body').innerHTML = editing ? formHtml() : resultHtml();
   if (editing || !focusId) return;
   const li = $(`#soc-list [data-id="${focusId}"]`);
@@ -159,14 +201,16 @@ export async function socHome() {
     invite.innerHTML = '<div><h2>Suivez les failles de votre infrastructure</h2><p>Cochez vos serveurs, équipements et logiciels : seules les failles qui les concernent seront classées et signalées.</p></div><a class="btn" href="#v=soc">Décrire mon infrastructure</a>';
     return;
   }
+  const follow = [s.late && `${plural(s.late, 'alerte')} en retard`, s.back && `${plural(s.back, 'risque')} à réexaminer`].filter(Boolean).join(' et ');
+  const right = (a) => (a.due ? `<span class="soc-top-sla${a.late ? ' late' : ''}">${a.late ? dueText(a.due) : `Pour ${a.due === localDay() ? "aujourd'hui" : `le ${day(a.due)}`}`}</span>` : `<span class="soc-top-sla">${a.sla === 'Dès parution' ? 'Dès parution' : `Sous ${esc(a.sla)}`}</span>`);
   const rest = [['P2', s.counts.P2], ['P3', s.counts.P3]].filter(([, n]) => n).map(([p, n]) => `${n} ${p}`).join(' et ');
   home.classList.toggle('urgent', urgent > 0);
   home.innerHTML = `<header class="card-head row"><div><h2>${urgent ? `${plural(urgent, 'alerte urgente', 'alertes urgentes')} sur votre infrastructure` : 'Aucune alerte urgente sur votre infrastructure'}</h2>
-      <p class="muted">${rest ? `${urgent ? 'Ensuite' : 'À planifier'} : ${rest}. ` : ''}${watchText(s.watch)}${s.watch.enabled ? '' : ' <a href="#v=alerts">Être prévenu</a>'}</p></div>
+      ${follow ? `<p class="soc-late">${follow}</p>` : ''}<p class="muted">${rest ? `${urgent ? 'Ensuite' : 'À planifier'} : ${rest}. ` : ''}${watchText(s.watch)}${s.watch.enabled ? '' : ' <a href="#v=alerts">Être prévenu</a>'}</p></div>
       <a class="btn" href="#v=soc">Ouvrir l'analyse SOC</a></header>
     ${s.top.length ? `<ol class="soc-top">${s.top.map((a) => `<li><button type="button" data-soc="${a.id}"><span class="soc-top-p">${a.priority}</span>
-      <span><strong>${esc(a.title)}</strong><span class="cell-sub">${esc(a.id)}${a.exploited ? ', attaques constatées' : ''}</span></span>
-      <span class="soc-top-sla">${a.sla === 'Dès parution' ? 'Dès parution' : `Sous ${esc(a.sla)}`}</span></button></li>`).join('')}</ol>` : ''}`;
+      <span><strong>${esc(a.title)}</strong><span class="cell-sub">${esc(a.id)}${a.exploited ? ', attaques constatées' : ''}${a.owner ? `, confiée à ${esc(a.owner)}` : ''}${a.back ? ', risque à réexaminer' : ''}</span></span>
+      ${right(a)}</button></li>`).join('')}</ol>` : ''}`;
 }
 
 /* ------------------------------ Notifications (page Alertes) ------------------------------ */
@@ -229,8 +273,49 @@ function reportHtml() {
   const count = (p) => result.alerts.filter((a) => a.priority === p).length;
   return `<h1>Analyse SOC des vulnérabilités</h1><p>Failles relevées le ${new Date(flux.generated_at).toLocaleString('fr-FR')}</p>
     <dl class="report-kpis by3">${Object.entries(PRIORITIES).map(([p, { label }]) => `<div><dt>${p}, ${label.toLowerCase()}</dt><dd>${count(p)}</dd></div>`).join('')}</dl>
-    ${result.alerts.length ? result.alerts.slice(0, 40).map((a) => `<section class="soc-print"><h2>${a.priority}, ${esc(a.id)} : ${esc(a.title)}</h2><p><strong>${a.score.total}/100</strong> (${esc(scoreLine(a))})</p><p><strong>Actifs :</strong> ${esc(assetLine(a))}</p><p><strong>Menace :</strong> ${esc(a.analysis)}</p><p><strong>Action :</strong> ${esc(a.action)}</p>${a.also.length ? `<p><strong>Même correctif :</strong> ${a.also.map((x) => x.id).join(', ')}</p>` : ''}<p><strong>Chasse :</strong> ${esc(a.hunt)}</p><pre class="formula">${esc(a.spl)}</pre></section>`).join('') : `<p>${NOTHING}</p>`}
+    ${result.alerts.length ? result.alerts.slice(0, 40).map((a) => `<section class="soc-print"><h2>${a.priority}, ${esc(a.id)} : ${esc(a.title)}</h2><p><strong>${a.score.total}/100</strong> (${esc(scoreLine(a))})</p><p><strong>Actifs :</strong> ${esc(assetLine(a))}</p><p><strong>Menace :</strong> ${esc(a.analysis)}</p><p><strong>Action :</strong> ${esc(a.action)}</p>${followText(a.follow) ? `<p><strong>Suivi :</strong> ${esc(followText(a.follow))}</p>` : ''}${a.also.length ? `<p><strong>Même correctif :</strong> ${a.also.map((x) => x.id).join(', ')}</p>` : ''}<p><strong>Chasse :</strong> ${esc(a.hunt)}</p><pre class="formula">${esc(a.spl)}</pre></section>`).join('') : `<p>${NOTHING}</p>`}
+    ${result.accepted.length ? `<h2>Risques acceptés</h2>${result.accepted.map((a) => `<p><strong>${a.priority}, ${esc(a.id)} : ${esc(a.title)}</strong><br>${esc(acceptText(a.follow.accept))}</p>`).join('')}` : ''}
     <p class="muted">Score : exploitation sur 40, importance de l'actif sur 25, exposition sur 20, protections manquantes sur 15. Textes rédigés automatiquement à partir de sources publiques.</p>`;
+}
+
+/* ------------------------------ Suivi ------------------------------ */
+
+const SLA_DAYS = { '24 h': 1, '48 h': 2, '7 jours': 7, '30 jours': 30 };
+let followId = null;
+const findAlert = (id) => [...result.alerts, ...result.accepted, ...result.done].find((a) => a.id === id);
+
+async function sendFollow(body, message) {
+  saved.infra = (await ctx.api('/api/soc/follow', { method: 'PUT', body })).infra;
+  socHome();
+  render();
+  ctx.toast(message);
+  const li = $(`#soc-body [data-id="${body.id}"]`);
+  if (li) { li.tabIndex = -1; li.focus({ preventScroll: true }); }
+}
+
+function openFollow(a, action) {
+  followId = a.id;
+  const today = localDay();
+  const { owner, due, accept, back } = a.follow;
+  const also = a.also.length ? ` Vaut aussi pour ${a.also.length > 1 ? `les ${a.also.length} autres failles réglées` : "l'autre faille réglée"} par le même correctif.` : '';
+  const head = (title) => `<h2 id="follow-title" class="full">${title}</h2><p class="full muted">${esc(a.title)}, ${esc(a.id)}.${also}</p>`;
+  const foot = (label) => `<p class="form-error full" role="alert"></p><div class="dialog-actions full"><button type="button" class="btn ghost" data-close>Annuler</button><button type="submit" class="btn primary">${label}</button></div>`;
+  const f = $('#follow-form');
+  f.dataset.action = action;
+  f.innerHTML = action === 'assign'
+    ? `${head('Suivi de l\'alerte')}
+      <label>Responsable<input name="owner" value="${esc(owner)}" maxlength="80" list="follow-owners" placeholder="Équipe ou personne"></label>
+      <datalist id="follow-owners">${ownersOf().map((o) => `<option value="${esc(o)}">`).join('')}</datalist>
+      <label>Échéance<input name="due" type="date" value="${due || (owner || !SLA_DAYS[a.sla] ? '' : addDays(today, SLA_DAYS[a.sla]))}"></label>
+      <p class="full note">${SLA_DAYS[a.sla] ? `Délai conseillé : ${esc(a.sla)}.` : "Le correctif n'est pas encore paru."}</p>${foot('Enregistrer')}`
+    : `${head('Accepter le risque')}
+      ${a.exploited ? '<p class="full soc-back"><strong>Des attaques utilisent déjà cette faille.</strong> Préférez un contournement et une date de fin proche.</p>' : ''}
+      <label class="full">Motif<textarea name="reason" rows="3" maxlength="500" placeholder="Machine isolée, remplacement prévu en mars…">${esc(accept?.reason ?? '')}</textarea></label>
+      <label>Décision prise par<input name="by" maxlength="80" value="${esc(accept?.by ?? '')}" placeholder="Nom ou fonction"></label>
+      <label>Jusqu'au<input name="until" type="date" min="${addDays(today, 1)}" max="${addDays(today, 366)}" value="${accept && !back ? accept.until : addDays(today, a.priority === 'P1' ? 30 : 90)}"></label>
+      <p class="full note">L'alerte quitte la liste. Elle revient après cette date, ou plus tôt si sa priorité monte ou si des attaques apparaissent.</p>${foot('Accepter le risque')}`;
+  $('#follow-dialog').showModal();
+  f.querySelector('input, textarea').focus();
 }
 
 /** Ouvre l'analyse sur une alerte précise. */
@@ -258,6 +343,21 @@ export function bindSoc(deps) {
   $('#soc-edit').addEventListener('click', () => { if (!saved) return; draft = newDraft(); render(); window.scrollTo({ top: 0 }); });
   $('#soc-copy').addEventListener('click', () => { if (result) copy(toMarkdown(result.alerts), 'Alertes copiées, prêtes à coller dans un ticket.'); });
   $('#soc-report').addEventListener('click', () => { if (result) ctx.openReport(reportHtml()); });
+  $('#follow-form').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) $('#follow-dialog').close(); });
+  $('#follow-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const { action } = f.dataset;
+    // Une date incomplète est vide pour le navigateur : ne pas l'effacer en silence
+    if (f.querySelector('[type="date"]').validity.badInput) { f.querySelector('.form-error').textContent = 'Complétez la date.'; return; }
+    const body = { id: followId, action, ...Object.fromEntries(new FormData(f)) };
+    const btn = f.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      await sendFollow(body, action === 'accept' ? `Risque accepté pour ${followId}.` : `Suivi de ${followId} enregistré.`);
+      $('#follow-dialog').close();
+    } catch (err) { f.querySelector('.form-error').textContent = err.message; } finally { btn.disabled = false; }
+  });
   view.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -288,15 +388,25 @@ export function bindSoc(deps) {
       $('#soc-list').innerHTML = listHtml();
     } else if ('more' in b.dataset) { ui.limit += 20; $('#soc-list').innerHTML = listHtml(); } else if ('copySpl' in b.dataset) {
       copy(b.parentElement.querySelector('pre').textContent, 'Requête copiée.');
+    } else if (b.dataset.follow) {
+      const a = findAlert(b.closest('[data-id]').dataset.id);
+      if (b.dataset.follow !== 'resume') { openFollow(a, b.dataset.follow); return; }
+      try { await sendFollow({ id: a.id, action: 'resume' }, `${a.id} est de nouveau à traiter.`); } catch (err) { ctx.toast(err.message); }
     } else if (b.dataset.done) {
       const { id } = b.closest('[data-id]').dataset;
-      const alert = [...result.alerts, ...result.done].find((a) => a.id === id);
+      const alert = findAlert(id);
       const body = { ids: [id, ...alert.also.map((a) => a.id)], done: b.dataset.done === 'on' };
       try { saved.infra = (await ctx.api('/api/soc/done', { method: 'PUT', body })).infra; socHome(); render(); ctx.toast(b.dataset.done === 'on' ? `${id} marquée comme traitée.` : `${id} remise à traiter.`); } catch (err) { ctx.toast(err.message); }
     }
   });
   view.addEventListener('change', (e) => {
     const { name, value, checked } = e.target;
+    if (name === 'soc-owner' || name === 'soc-late') {
+      if (name === 'soc-owner') ui.owner = value; else ui.late = checked;
+      ui.limit = 10;
+      $('#soc-list').innerHTML = listHtml();
+      return;
+    }
     if (!draft) return;
     if (name === 'tech') {
       if (checked) { draft.rows.push(rowFor(value)); refreshRows(); } else dropRows((r) => r.keys.includes(value));

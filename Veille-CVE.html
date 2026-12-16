@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MeSu1llTYm0leTNFTQXkiLoSocG88lkYGuLjKYB5hHk='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5uYwrfUwQCN+vHwgG+TPEMUBI/fxjKRUKq9oI58Q0EU='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Veille CVE, météo des menaces</title>
@@ -629,7 +629,17 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .soc-top button:hover { background: var(--surface-2); }
 .soc-top-p { font: 600 22px/1 var(--display); }
 .soc-top-sla { font-weight: 600; white-space: nowrap; }
+.soc-top-sla.late, .soc-sla.late, .soc-late { color: var(--bad-text); }
+.soc-late { margin: 2px 0; font-weight: 600; }
 .soc-watch-line { margin: 0; }
+.soc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.soc-bar label { display: flex; align-items: center; gap: 8px; }
+.soc-back { margin: 14px 0 0; padding: 10px 14px; background: var(--surface-2); border-left: 3px solid var(--bad-text); overflow-wrap: anywhere; }
+.form-grid .soc-back, .form-grid .note, .form-grid .muted { margin: 0; }
+.soc-accepted { list-style: none; margin: 0; padding: 0; }
+.soc-accepted li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; padding: 14px 0; border-top: 1px solid var(--border); }
+.soc-accepted li > div:first-child { flex: 1 1 380px; min-width: 0; overflow-wrap: anywhere; }
+.soc-accepted p { margin: 6px 0 0; max-width: 80ch; }
 .watch-form { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; }
 .watch-form > * { margin: 0; }
 .watch-form > label:not(.checkline) { display: grid; gap: 4px; }
@@ -1329,6 +1339,10 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
         <button class="btn primary" value="save">Enregistrer</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="follow-dialog" aria-labelledby="follow-title">
+    <form method="dialog" id="follow-form" class="form-grid" novalidate></form>
   </dialog>
 
   <dialog id="report-dialog" aria-label="Rapport">
@@ -3121,6 +3135,98 @@ const CWE_FR = {
 
 return { NEWS_URL, NEWS_WINDOW, vendorKey, vendorName, slimCve, plainText, slimCertfr, monthlyFromList, lastMonths, buildNews, isNews, newest, CWE_FR };
 })();
+// ---- src/shared/soc-follow.js
+__m["src/shared/soc-follow.js"] = (() => {
+/**
+ * Suivi des alertes SOC : responsable, échéance, risque accepté.
+ * Le suivi est gardé par CVE : il reste attaché à la faille même si le groupe « même correctif » change.
+ *
+ * Un risque accepté revient dans les alertes à sa date de fin, ou plus tôt si la faille s'aggrave :
+ * la décision portait sur le risque connu ce jour-là.
+ */
+const { HttpError } = __m["src/shared/model.js"];
+
+const RANK = { P3: 1, P2: 2, P1: 3 };
+const MAX_DAYS = 366;
+const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d ?? '') && !Number.isNaN(Date.parse(`${d}T12:00:00Z`)) && new Date(`${d}T12:00:00Z`).toISOString().startsWith(d);
+const short = (s, n) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+
+/** Date du jour, heure locale : « 2026-12-16 ». */
+function localDay(d = new Date()) {
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+const addDays = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const daysBetween = (from, to) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
+
+/** N'accepte que des valeurs connues : le contenu peut venir d'une sauvegarde importée. */
+function cleanFollow(raw) {
+  const out = {};
+  for (const [id, f] of Object.entries(raw && typeof raw === 'object' ? raw : {}).slice(-3000)) {
+    if (!/^CVE-\d{4}-\d{4,}$/.test(id) || !f || typeof f !== 'object') continue;
+    const entry = { owner: short(f.owner, 80), due: isDay(f.due) ? f.due : '' };
+    const a = f.accept;
+    if (a && isDay(a.until) && RANK[a.level]) {
+      entry.accept = { reason: short(a.reason, 500), by: short(a.by, 80), at: isDay(a.at) ? a.at : '', until: a.until, level: a.level, exploited: a.exploited === true };
+    }
+    if (entry.owner || entry.due || entry.accept) out[id] = entry;
+  }
+  return out;
+}
+
+/** 'held' : risque accepté, en cours. 'expired' ou 'worse' : l'alerte est revenue. null : jamais accepté. */
+function acceptState(accept, { priority, exploited }, today) {
+  if (!accept) return null;
+  if (accept.until < today) return 'expired';
+  return RANK[priority] > RANK[accept.level] || (exploited && !accept.exploited) ? 'worse' : 'held';
+}
+
+const members = (group) => [group, ...group.also];
+
+/** Suivi d'un groupe : celui de n'importe laquelle de ses failles, l'échéance la plus proche l'emporte. */
+function followOf(group, follow, today) {
+  const list = members(group).map((x) => ({ f: follow?.[x.id], x })).filter(({ f }) => f);
+  const due = list.map(({ f }) => f.due).filter(Boolean).sort()[0] ?? '';
+  const states = list.map(({ f, x }) => ({ accept: f.accept, state: acceptState(f.accept, x, today) }));
+  const pick = ['worse', 'expired', 'held'].map((s) => states.find((x) => x.state === s)).find(Boolean);
+  return {
+    owner: list.map(({ f }) => f.owner).find(Boolean) ?? '', due, late: Boolean(due) && due < today,
+    accept: pick?.accept ?? null, back: pick && pick.state !== 'held' ? pick.state : null,
+  };
+}
+
+/** Applique une décision à toutes les failles réglées par le même correctif. `analysis` : résultat actuel de l'analyse. */
+function saveFollow(follow, analysis, body, today = localDay()) {
+  const group = [...analysis.alerts, ...analysis.accepted, ...analysis.done].find((a) => a.id === body?.id);
+  if (!group) throw new HttpError(404, "Cette alerte n'existe plus. Rechargez la page.");
+  const next = structuredClone(follow ?? {});
+  const each = (change) => { for (const x of members(group)) { next[x.id] ??= { owner: '', due: '' }; change(next[x.id], x); } };
+  if (body.action === 'assign') {
+    if (body.due && !isDay(body.due)) throw new HttpError(400, "La date d'échéance n'est pas valide.");
+    // Désigner quelqu'un, c'est reprendre l'alerte : l'ancienne acceptation n'a plus lieu d'être
+    each((f) => { f.owner = short(body.owner, 80); f.due = body.due || ''; delete f.accept; });
+  } else if (body.action === 'accept') {
+    const reason = short(body.reason, 500);
+    const by = short(body.by, 80);
+    if (!reason) throw new HttpError(400, 'Indiquez pourquoi le risque est accepté.');
+    if (!by) throw new HttpError(400, 'Indiquez qui accepte le risque.');
+    if (!isDay(body.until) || body.until <= today) throw new HttpError(400, 'Choisissez une date de fin à venir.');
+    if (daysBetween(today, body.until) > MAX_DAYS) throw new HttpError(400, "Un risque s'accepte pour un an au plus.");
+    each((f, x) => { f.accept = { reason, by, at: today, until: body.until, level: x.priority, exploited: Boolean(x.exploited) }; });
+  } else if (body.action === 'resume') each((f) => { delete f.accept; });
+  else throw new HttpError(400, 'Action inconnue');
+  return cleanFollow(next);
+}
+
+const long = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+/** « confiée à Équipe réseau, échéance le 18 décembre 2026 » ; vide sans suivi. */
+function followText({ owner, due, late }) {
+  return [owner && `confiée à ${owner}`, due && `échéance le ${long(due)}${late ? ' (dépassée)' : ''}`].filter(Boolean).join(', ');
+}
+const acceptText = (a) => `Accepté par ${a.by || 'une personne non précisée'}${a.at ? ` le ${long(a.at)}` : ''}, jusqu'au ${long(a.until)}. Motif : ${a.reason || 'non précisé'}`;
+
+return { localDay, addDays, daysBetween, cleanFollow, acceptState, followOf, saveFollow, followText, acceptText };
+})();
 // ---- src/shared/soc.js
 __m["src/shared/soc.js"] = (() => {
 /**
@@ -3132,6 +3238,7 @@ __m["src/shared/soc.js"] = (() => {
  * L'infrastructure reste sur le poste : seul le fichier public des failles est téléchargé.
  */
 const { CWE_FR, vendorKey, vendorName } = __m["src/shared/news.js"];
+const { acceptState, cleanFollow, followOf, followText, localDay } = __m["src/shared/soc-follow.js"];
 
 const SOC_URL = 'https://raw.githubusercontent.com/denisdalmat-coder/veille-cve/actualite/flux-soc.json';
 const SOC_DAYS = 30; // failles publiées
@@ -3233,7 +3340,7 @@ function cleanInfra(raw) {
   const controls = Object.fromEntries(Object.keys(CONTROLS).map((k) => [k, raw.controls?.[k] === true]));
   const done = {};
   for (const [id, d] of Object.entries(raw.done ?? {}).slice(-3000)) if (/^CVE-\d{4}-\d{4,}$/.test(id)) done[id] = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
-  return { techs, others, controls, done };
+  return { techs, others, controls, done, follow: cleanFollow(raw.follow) };
 }
 
 /* ------------------------------ Versions ------------------------------ */
@@ -3584,7 +3691,7 @@ function hitsOf(c, infra) {
 }
 
 /** Résultat complet : alertes triées, et ce qui a été écarté avec la raison. */
-function analyze(flux, infra) {
+function analyze(flux, infra, today = localDay()) {
   const alerts = [];
   const dropped = { outside: 0, version: [], low: 0 };
   const elsewhere = [];
@@ -3607,7 +3714,10 @@ function analyze(flux, infra) {
   alerts.sort((a, b) => b.score.total - a.score.total || (b.c.epss ?? 0) - (a.c.epss ?? 0) || b.c.id.localeCompare(a.c.id));
   // Les failles traitées sont groupées à part : une nouvelle faille du même produit redonne une alerte
   const isDone = (a) => Object.hasOwn(infra.done, a.c.id);
-  return { alerts: groupAlerts(alerts.filter((a) => !isDone(a))), done: groupAlerts(alerts.filter(isDone)), dropped, elsewhere: elsewhere.sort((a, b) => b.date.localeCompare(a.date)), total: flux.cves.length };
+  // De même pour un risque accepté, tant que la décision tient
+  const isHeld = (a) => !isDone(a) && acceptState(infra.follow?.[a.c.id]?.accept, { priority: a.priority, exploited: isExploited(a.c) }, today) === 'held';
+  const groups = (test) => groupAlerts(alerts.filter(test)).map((g) => ({ ...g, follow: followOf(g, infra.follow, today) }));
+  return { alerts: groups((a) => !isDone(a) && !isHeld(a)), accepted: groups(isHeld), done: groups(isDone), dropped, elsewhere: elsewhere.sort((a, b) => b.date.localeCompare(a.date)), total: flux.cves.length };
 }
 
 /** Machines touchées, réunies par produit et version. */
@@ -3664,7 +3774,7 @@ function toMarkdown(alerts) {
 * **Score de Risque Calculé :** ${a.score.total}/100 (${scoreLine(a)})
 * **Actifs impactés chez nous :** ${assetLine(a)}
 * **Analyse d'exposition et de menace :** ${a.analysis}
-* **Action recommandée & Délai (SLA) :** ${a.action}${a.also.length ? `\n* **Réglées par le même correctif :** ${a.also.map((x) => x.id).join(', ')}` : ''}
+* **Action recommandée & Délai (SLA) :** ${a.action}${a.also.length ? `\n* **Réglées par le même correctif :** ${a.also.map((x) => x.id).join(', ')}` : ''}${a.follow && followText(a.follow) ? `\n* **Suivi :** ${followText(a.follow)}` : ''}
 * **Requête de chasse (Hunting) :** ${a.hunt}
 \`\`\`spl
 ${a.spl}
@@ -3739,7 +3849,7 @@ function rowFor(key) {
 }
 
 /** Infrastructure à analyser ; null si aucun équipement n'est déclaré. */
-function infraOf(rows, { controls, done }) {
+function infraOf(rows, { controls, done, follow = {} }) {
   if (!rows.length) return null;
   const techs = {};
   const others = [];
@@ -3753,7 +3863,7 @@ function infraOf(rows, { controls, done }) {
       t.units.push(unit);
     }
   }
-  return { techs, others, controls, done };
+  return { techs, others, controls, done, follow };
 }
 
 /** Équipements à écrire et à supprimer. Ce que le formulaire ne montre pas (périmètre, CPE, responsable) est conservé. */
@@ -3835,12 +3945,12 @@ function cleanWatch(raw) {
   };
 }
 
-/** Priorité de chaque faille qui concerne l'infrastructure, y compris celles regroupées sous une autre ou déjà traitées. */
+/** Priorité de chaque faille qui concerne l'infrastructure, y compris celles regroupées sous une autre, traitées ou acceptées. */
 function levelsOf(flux, infra) {
   const out = {};
   if (!infra) return out;
   const r = analyze(flux, infra);
-  for (const a of [...r.alerts, ...r.done]) for (const x of [a, ...a.also]) out[x.id] = x.priority;
+  for (const a of [...r.alerts, ...r.accepted, ...r.done]) for (const x of [a, ...a.also]) out[x.id] = x.priority;
   return out;
 }
 const merge = (seen, levels) => {
@@ -3918,12 +4028,13 @@ const publicWatch = ({ seen, ...w }) => w;
 /** Ce que l'accueil affiche. */
 function socSummary(flux, infra, watch) {
   if (!infra) return { described: false, watch: publicWatch(watch) };
-  const { alerts } = analyze(flux, infra);
+  const { alerts, accepted } = analyze(flux, infra);
   return {
     described: true, generated_at: flux.generated_at, watch: publicWatch(watch),
     counts: Object.fromEntries(Object.keys(TIER).map((p) => [p, alerts.filter((a) => a.priority === p).length])),
-    top: alerts.filter((a) => a.priority === 'P1').slice(0, 3)
-      .map((a) => ({ id: a.id, title: a.title, priority: a.priority, total: a.score.total, sla: a.sla, exploited: a.exploited, assets: a.assets.map((x) => x.label) })),
+    late: alerts.filter((a) => a.follow.late).length, back: alerts.filter((a) => a.follow.back).length, accepted: accepted.length,
+    top: alerts.filter((a) => a.priority === 'P1' || a.follow.late || a.follow.back).slice(0, 3)
+      .map((a) => ({ id: a.id, title: a.title, priority: a.priority, total: a.score.total, sla: a.sla, exploited: a.exploited, owner: a.follow.owner, due: a.follow.due, late: a.follow.late, back: a.follow.back, assets: a.assets.map((x) => x.label) })),
   };
 }
 
@@ -3956,10 +4067,10 @@ function visitState({ items, assets, keywords, demo, flux, infra }) {
   let soc = flux ? [] : null;
   if (flux && infra) {
     const r = analyze(flux, infra);
-    for (const [list, open] of [[r.alerts, true], [r.done, false]]) {
+    for (const [list, open, accepted] of [[r.alerts, true, false], [r.accepted, false, true], [r.done, false, false]]) {
       for (const a of list) {
         for (const x of [a, ...a.also]) {
-          soc.push({ id: x.id, head: a.id, title: a.title, rank: SOC_RANK[x.priority], level: x.priority, exploited: Boolean(x.exploited), open, on: x.units });
+          soc.push({ id: x.id, head: a.id, title: a.title, rank: SOC_RANK[x.priority], level: x.priority, exploited: Boolean(x.exploited), open, accepted, worse: a.follow.back === 'worse', on: x.units });
         }
       }
     }
@@ -3984,14 +4095,14 @@ function changesSince(base, state) {
   const judge = (x, old, steady) => {
     if (!x.open || !x.on.some((s) => known.has(s))) return null;
     if (!old) return before(x.id) ? null : { kind: 'new' };
-    if (!old[2]) return null; // rouverte à la main
+    if (!old[2] && !x.worse) return null; // rouverte à la main, ou fin d'un risque accepté
     if (x.exploited && !old[1]) return { kind: 'worse', exploited: true };
     return steady && x.rank > old[0] ? { kind: 'worse', from: old[3] } : null;
   };
   const groups = new Map();
   const covered = new Set();
   for (const x of base.soc && state.soc ? state.soc : []) {
-    if (x.open) covered.add(x.id);
+    if (x.open || x.accepted) covered.add(x.id);
     const c = judge(x, base.soc[x.id], sameControls);
     if (!c) continue;
     if (!groups.has(x.head)) groups.set(x.head, []);
@@ -4013,7 +4124,7 @@ function changesSince(base, state) {
   const open = new Set([...state.cves, ...(state.soc ?? [])].filter((x) => x.open).map((x) => x.id));
   const closed = new Set([
     ...state.cves.filter((x) => !x.open && base.cves[x.id]?.[2]),
-    ...(base.soc ? state.soc ?? [] : []).filter((x) => !x.open && base.soc[x.id]?.[2]),
+    ...(base.soc ? state.soc ?? [] : []).filter((x) => !x.open && !x.accepted && base.soc[x.id]?.[2]),
   ].map((x) => x.id).filter((id) => !open.has(id)));
   return { rows: rows.sort(order), closed: closed.size };
 }
@@ -4136,9 +4247,10 @@ const { assetMatchesCpe, assetMatchesName, matchesKeywords } = __m["src/shared/m
 const { NVD_API, NVD_MAX_WINDOW_DAYS, kevRecord, nvdDate, parseNvdVulnerability, refreshableFields } = __m["src/shared/nvd-parse.js"];
 const { PC_PERIMETER, fixedVersion, highestVersion, identifySoftware, normalizeScan, nvdAnyVersion, nvdQueries, pcIndicators, pcMatch } = __m["src/shared/pc.js"];
 const { NEWS_URL, isNews, newest } = __m["src/shared/news.js"];
-const { SOC_URL, cleanInfra, isSoc } = __m["src/shared/soc.js"];
+const { SOC_URL, analyze, cleanInfra, isSoc } = __m["src/shared/soc.js"];
 const { applyRows, infraOf, legacyRows, rowsOf } = __m["src/shared/infra.js"];
 const { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } = __m["src/shared/soc-watch.js"];
+const { saveFollow } = __m["src/shared/soc-follow.js"];
 const { visitState } = __m["src/shared/visit.js"];
 const { deliver } = __m["public/js/local/notify.js"];
 
@@ -4863,7 +4975,7 @@ async function loadFlux({ online = true } = {}) {
   return fluxCache;
 }
 const socSaved = () => cleanInfra(db.settings.soc_infra ?? {});
-const saveSoc = ({ controls, done }) => { db.settings.soc_infra = { controls, done, shared: true }; };
+const saveSoc = ({ controls, done, follow }) => { db.settings.soc_infra = { controls, done, follow, shared: true }; };
 const socRows = () => rowsOf(sortedAssets(), new Set(db.settings.demo ? globalThis.VEILLE_DATASET?.assets.map((a) => a.id) : []));
 const socInfra = () => infraOf(socRows(), socSaved());
 const socWatch = () => cleanWatch(db.settings.soc_watch);
@@ -4930,6 +5042,15 @@ route('PUT', '/api/soc/done', ({ body }) => {
   const s = socSaved();
   for (const id of Array.isArray(body.ids) ? body.ids : []) { if (body.done) s.done[id] = nowIso().slice(0, 10); else delete s.done[id]; }
   saveSoc(cleanInfra(s));
+  save();
+  return { infra: socInfra() };
+});
+/** Responsable, échéance, risque accepté. */
+route('PUT', '/api/soc/follow', async ({ body }) => {
+  const flux = await loadFlux();
+  if (!socInfra()) throw new HttpError(409, "Décrivez d'abord votre infrastructure.");
+  const s = socSaved();
+  saveSoc({ ...s, follow: saveFollow(s.follow, analyze(flux, socInfra()), body) });
   save();
   return { infra: socInfra() };
 });
@@ -5903,6 +6024,7 @@ __m["public/js/soc.js"] = (() => {
 /* Vue « Analyse SOC » : formulaire d'infrastructure, puis alertes P1 à P3 avec action, délai et requête de chasse. */
 const { CONTROLS, EXAMPLE_INFRA, NOTHING, PRIORITIES, SOC_CRIT, SOC_EXPO, TECH, TECHS, analyze, assetLine, scoreLine, toMarkdown } = __m["src/shared/soc.js"];
 const { rowFor } = __m["src/shared/infra.js"];
+const { acceptText, addDays, daysBetween, followText, localDay } = __m["src/shared/soc-follow.js"];
 const { esc } = __m["public/js/charts.js"];
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -5922,7 +6044,8 @@ let saved = null; // { infra, rows, controls, demo } : état enregistré
 let draft = null; // { rows, removed, controls, touched } en cours de saisie ; null quand les alertes sont affichées
 let wantEdit = false; // arrivée depuis l'inventaire, pour modifier la liste
 let result = null;
-const ui = { filter: '', limit: 10 };
+const ui = { filter: '', late: false, owner: '', limit: 10 };
+const NOBODY = '-'; // filtre « sans responsable »
 
 /* ------------------------------ Formulaire ------------------------------ */
 
@@ -5969,6 +6092,22 @@ function formHtml() {
 
 /* ------------------------------ Alertes ------------------------------ */
 
+/** « dans 2 jours », « 3 jours de retard » */
+function dueText(due) {
+  const n = daysBetween(localDay(), due);
+  return n < 0 ? `${plural(-n, 'jour')} de retard` : n === 0 ? "aujourd'hui" : n === 1 ? 'demain' : `dans ${n} jours`;
+}
+/** Une alerte acceptée est revenue : dire pourquoi. */
+function backHtml({ follow: { back, accept } }) {
+  if (!back) return '';
+  return `<p class="soc-back"><strong>${back === 'expired' ? `L'acceptation du risque a pris fin le ${day(accept.until)}.` : "La faille s'est aggravée depuis que le risque a été accepté."}</strong> ${esc(acceptText(accept))}</p>`;
+}
+function slaHtml(a, done) {
+  const { due, late } = a.follow;
+  if (due && !done) return `<p class="soc-sla${late ? ' late' : ''}"><small>Échéance le ${day(due)}</small>${dueText(due)}</p>`;
+  return `<p class="soc-sla"><small>${a.sla === 'Dès parution' ? 'Correctif à installer' : 'À traiter sous'}</small>${esc(a.sla)}</p>`;
+}
+
 function alertHtml(a, done = false) {
   return `<li class="card soc-alert ${a.priority}" data-id="${a.id}">
     <header>
@@ -5976,9 +6115,11 @@ function alertHtml(a, done = false) {
       <div><h3>${esc(a.title)}</h3>
         <p class="cell-sub">${nvd(a.id)}, publiée le ${day(a.published)}. ${esc(scoreLine(a).replaceAll(' | ', ', ').replaceAll(' : ', ' '))}</p>
         ${a.exploited || a.fr ? `<div class="tags">${a.exploited ? '<span class="tag kev">Attaques constatées</span>' : ''}${a.kev?.ransom ? '<span class="tag ransom">Rançongiciel</span>' : ''}${a.fr ? `<span class="tag">${link(a.fr.url, a.fr.alert ? 'Alerte du CERT-FR' : 'Avis du CERT-FR')}</span>` : ''}</div>` : ''}</div>
-      <p class="soc-sla"><small>${a.sla === 'Dès parution' ? 'Correctif à installer' : 'À traiter sous'}</small>${esc(a.sla)}</p>
+      ${slaHtml(a, done)}
     </header>
+    ${done ? '' : backHtml(a)}
     <dl class="soc-facts">
+      ${a.follow.owner ? `<dt>Suivi</dt><dd>Confiée à <strong>${esc(a.follow.owner)}</strong></dd>` : ''}
       <dt>Chez vous</dt><dd>${esc(assetLine(a))}</dd>
       <dt>Menace</dt><dd>${esc(a.analysis)}</dd>
       <dt>Action</dt><dd><strong>${esc(a.action)}</strong></dd>
@@ -5987,15 +6128,35 @@ function alertHtml(a, done = false) {
     <details class="more"><summary>Requête de chasse Splunk</summary><p>${esc(a.hunt)}</p><pre class="formula">${esc(a.spl)}</pre><button type="button" class="btn small" data-copy-spl>Copier la requête</button></details>
     <details class="more"><summary>Détail du score</summary><div class="breakdown soc-breakdown">${PARTS.map(([k, l, max]) => `<div class="bd-row"><span>${l}</span><span class="meter"><span style="width:${(a.score.parts[k] / max) * 100}%"></span></span><span class="v">${a.score.parts[k]} sur ${max}</span></div>`).join('')}</div>
       ${a.score.floor ? '<p class="note">Score relevé à 80 : faille exploitée, accessible depuis Internet et sans compte.</p>' : ''}<p class="note" lang="en">${esc(a.text)}</p>${a.ref ? `<p class="note">${link(a.ref, 'Bulletin de référence')}</p>` : ''}</details>
-    <div class="actions"><button type="button" class="btn small" data-done="${done ? 'off' : 'on'}">${done ? 'Remettre à traiter' : 'Marquer comme traitée'}</button></div>
+    <div class="actions">${done ? '<button type="button" class="btn small" data-done="off">Remettre à traiter</button>' : `<button type="button" class="btn small" data-follow="assign">${a.follow.owner || a.follow.due ? 'Modifier le suivi' : 'Attribuer'}</button><button type="button" class="btn small" data-follow="accept">Accepter le risque</button><button type="button" class="btn small" data-done="on">Marquer comme traitée</button>`}</div>
   </li>`;
 }
 
 function listHtml() {
-  const rows = result.alerts.filter((a) => !ui.filter || a.priority === ui.filter);
-  if (!result.alerts.length) return `<section class="card"><h2>${NOTHING}</h2><p class="muted">${result.done.length ? 'Toutes les alertes ont été marquées comme traitées.' : 'Vérifiez que votre description est complète : un produit oublié n\'est pas surveillé.'}</p></section>`;
+  const rows = result.alerts.filter((a) => (!ui.filter || a.priority === ui.filter) && (!ui.late || a.follow.late) && (!ui.owner || (ui.owner === NOBODY ? !a.follow.owner : a.follow.owner === ui.owner)));
+  if (!result.alerts.length) return `<section class="card"><h2>${NOTHING}</h2><p class="muted">${result.done.length || result.accepted.length ? 'Toutes les alertes ont été traitées, ou leur risque accepté.' : 'Vérifiez que votre description est complète : un produit oublié n\'est pas surveillé.'}</p></section>`;
+  if (!rows.length) return '<p class="card muted">Aucune alerte ne correspond à ces filtres.</p>';
   return `<ol class="soc-list">${rows.slice(0, ui.limit).map((a) => alertHtml(a)).join('')}</ol>
     ${rows.length > ui.limit ? `<button type="button" class="btn" data-more>Afficher la suite (${rows.length - ui.limit})</button>` : ''}`;
+}
+
+const ownersOf = () => [...new Set(result.alerts.map((a) => a.follow.owner).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+/** Filtres de suivi ; inutiles tant que rien n'est attribué. */
+function followBar() {
+  const owners = ownersOf();
+  const late = result.alerts.filter((a) => a.follow.late).length;
+  if (ui.owner && ui.owner !== NOBODY && !owners.includes(ui.owner)) ui.owner = '';
+  if (!late) ui.late = false;
+  if (!owners.length && !result.alerts.some((a) => a.follow.due)) { ui.owner = ''; return ''; }
+  return `<div class="soc-bar"><label>Responsable <select name="soc-owner"><option value="">Tous</option><option value="${NOBODY}" ${ui.owner === NOBODY ? 'selected' : ''}>Sans responsable</option>${owners.map((o) => `<option value="${esc(o)}" ${o === ui.owner ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+    ${late ? `<label class="checkline"><input type="checkbox" name="soc-late" ${ui.late ? 'checked' : ''}> En retard seulement (${late})</label>` : '<span class="muted">Aucune échéance dépassée</span>'}</div>`;
+}
+
+function acceptedHtml() {
+  if (!result.accepted.length) return '';
+  return `<section class="card" id="soc-accepted"><header class="card-head"><h2>${plural(result.accepted.length, 'risque accepté', 'risques acceptés')}</h2><p class="muted">L'alerte revient après la date de fin, ou plus tôt si la faille s'aggrave</p></header>
+    <ul class="soc-accepted">${[...result.accepted].sort((a, b) => a.follow.accept.until.localeCompare(b.follow.accept.until)).map((a) => `<li data-id="${a.id}"><div><strong>${a.priority}, ${esc(a.title)}</strong><span class="cell-sub">${nvd(a.id)}${a.also.length ? `, et ${plural(a.also.length, 'autre faille', 'autres failles')} du même correctif` : ''}</span><p>${esc(acceptText(a.follow.accept))}</p></div>
+      <div class="actions"><button type="button" class="btn small" data-follow="accept">Modifier</button><button type="button" class="btn small" data-follow="resume">Ne plus accepter</button></div></li>`).join('')}</ul></section>`;
 }
 
 function droppedHtml() {
@@ -6015,7 +6176,9 @@ function resultHtml() {
   const age = Math.floor((Date.now() - Date.parse(flux.generated_at)) / 86400000);
   return `${age >= 3 ? `<p class="stale" role="status"><strong>Ces données ont ${plural(age, 'jour')}.</strong> La collecte quotidienne n'a pas pu être lue ; le dernier relevé disponible est utilisé.</p>` : ''}
     <div class="soc-counts" role="group" aria-label="Filtrer par priorité">${Object.entries(PRIORITIES).map(([p, { label, min }]) => `<button type="button" class="soc-count" data-filter="${p}" aria-pressed="${ui.filter === p}"><span><i class="dot ${LEVEL[p]}"></i> ${p}, ${label.toLowerCase()}</span><strong>${count(p)}</strong><small>score de ${min} ou plus</small></button>`).join('')}</div>
+    ${followBar()}
     <div id="soc-list">${listHtml()}</div>
+    ${acceptedHtml()}
     <p class="soc-watch-line">${watchText(watch)} <a href="#v=alerts">${watch?.enabled ? 'Modifier' : 'Être prévenu des nouvelles alertes'}</a></p>
     ${result.done.length ? `<details class="card soc-done"><summary>${plural(result.done.length, 'alerte traitée', 'alertes traitées')}</summary><ol class="soc-list">${result.done.map((a) => alertHtml(a, true)).join('')}</ol></details>` : ''}
     ${droppedHtml()}
@@ -6030,7 +6193,7 @@ function render() {
   $('#soc-sub').textContent = editing ? 'Décrivez votre infrastructure pour ne garder que les failles qui vous concernent'
     : `${plural(saved.rows.length, 'équipement suivi', 'équipements suivis')}. Failles relevées le ${new Date(flux.generated_at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`;
   if (!editing) result = analyze(flux, saved.infra);
-  if (!editing && focusId) { ui.filter = ''; ui.limit = Math.max(10, result.alerts.findIndex((a) => a.id === focusId) + 1); }
+  if (!editing && focusId) { ui.filter = ''; ui.late = false; ui.owner = ''; ui.limit = Math.max(10, result.alerts.findIndex((a) => a.id === focusId) + 1); }
   $('#soc-body').innerHTML = editing ? formHtml() : resultHtml();
   if (editing || !focusId) return;
   const li = $(`#soc-list [data-id="${focusId}"]`);
@@ -6059,14 +6222,16 @@ async function socHome() {
     invite.innerHTML = '<div><h2>Suivez les failles de votre infrastructure</h2><p>Cochez vos serveurs, équipements et logiciels : seules les failles qui les concernent seront classées et signalées.</p></div><a class="btn" href="#v=soc">Décrire mon infrastructure</a>';
     return;
   }
+  const follow = [s.late && `${plural(s.late, 'alerte')} en retard`, s.back && `${plural(s.back, 'risque')} à réexaminer`].filter(Boolean).join(' et ');
+  const right = (a) => (a.due ? `<span class="soc-top-sla${a.late ? ' late' : ''}">${a.late ? dueText(a.due) : `Pour ${a.due === localDay() ? "aujourd'hui" : `le ${day(a.due)}`}`}</span>` : `<span class="soc-top-sla">${a.sla === 'Dès parution' ? 'Dès parution' : `Sous ${esc(a.sla)}`}</span>`);
   const rest = [['P2', s.counts.P2], ['P3', s.counts.P3]].filter(([, n]) => n).map(([p, n]) => `${n} ${p}`).join(' et ');
   home.classList.toggle('urgent', urgent > 0);
   home.innerHTML = `<header class="card-head row"><div><h2>${urgent ? `${plural(urgent, 'alerte urgente', 'alertes urgentes')} sur votre infrastructure` : 'Aucune alerte urgente sur votre infrastructure'}</h2>
-      <p class="muted">${rest ? `${urgent ? 'Ensuite' : 'À planifier'} : ${rest}. ` : ''}${watchText(s.watch)}${s.watch.enabled ? '' : ' <a href="#v=alerts">Être prévenu</a>'}</p></div>
+      ${follow ? `<p class="soc-late">${follow}</p>` : ''}<p class="muted">${rest ? `${urgent ? 'Ensuite' : 'À planifier'} : ${rest}. ` : ''}${watchText(s.watch)}${s.watch.enabled ? '' : ' <a href="#v=alerts">Être prévenu</a>'}</p></div>
       <a class="btn" href="#v=soc">Ouvrir l'analyse SOC</a></header>
     ${s.top.length ? `<ol class="soc-top">${s.top.map((a) => `<li><button type="button" data-soc="${a.id}"><span class="soc-top-p">${a.priority}</span>
-      <span><strong>${esc(a.title)}</strong><span class="cell-sub">${esc(a.id)}${a.exploited ? ', attaques constatées' : ''}</span></span>
-      <span class="soc-top-sla">${a.sla === 'Dès parution' ? 'Dès parution' : `Sous ${esc(a.sla)}`}</span></button></li>`).join('')}</ol>` : ''}`;
+      <span><strong>${esc(a.title)}</strong><span class="cell-sub">${esc(a.id)}${a.exploited ? ', attaques constatées' : ''}${a.owner ? `, confiée à ${esc(a.owner)}` : ''}${a.back ? ', risque à réexaminer' : ''}</span></span>
+      ${right(a)}</button></li>`).join('')}</ol>` : ''}`;
 }
 
 /* ------------------------------ Notifications (page Alertes) ------------------------------ */
@@ -6129,8 +6294,49 @@ function reportHtml() {
   const count = (p) => result.alerts.filter((a) => a.priority === p).length;
   return `<h1>Analyse SOC des vulnérabilités</h1><p>Failles relevées le ${new Date(flux.generated_at).toLocaleString('fr-FR')}</p>
     <dl class="report-kpis by3">${Object.entries(PRIORITIES).map(([p, { label }]) => `<div><dt>${p}, ${label.toLowerCase()}</dt><dd>${count(p)}</dd></div>`).join('')}</dl>
-    ${result.alerts.length ? result.alerts.slice(0, 40).map((a) => `<section class="soc-print"><h2>${a.priority}, ${esc(a.id)} : ${esc(a.title)}</h2><p><strong>${a.score.total}/100</strong> (${esc(scoreLine(a))})</p><p><strong>Actifs :</strong> ${esc(assetLine(a))}</p><p><strong>Menace :</strong> ${esc(a.analysis)}</p><p><strong>Action :</strong> ${esc(a.action)}</p>${a.also.length ? `<p><strong>Même correctif :</strong> ${a.also.map((x) => x.id).join(', ')}</p>` : ''}<p><strong>Chasse :</strong> ${esc(a.hunt)}</p><pre class="formula">${esc(a.spl)}</pre></section>`).join('') : `<p>${NOTHING}</p>`}
+    ${result.alerts.length ? result.alerts.slice(0, 40).map((a) => `<section class="soc-print"><h2>${a.priority}, ${esc(a.id)} : ${esc(a.title)}</h2><p><strong>${a.score.total}/100</strong> (${esc(scoreLine(a))})</p><p><strong>Actifs :</strong> ${esc(assetLine(a))}</p><p><strong>Menace :</strong> ${esc(a.analysis)}</p><p><strong>Action :</strong> ${esc(a.action)}</p>${followText(a.follow) ? `<p><strong>Suivi :</strong> ${esc(followText(a.follow))}</p>` : ''}${a.also.length ? `<p><strong>Même correctif :</strong> ${a.also.map((x) => x.id).join(', ')}</p>` : ''}<p><strong>Chasse :</strong> ${esc(a.hunt)}</p><pre class="formula">${esc(a.spl)}</pre></section>`).join('') : `<p>${NOTHING}</p>`}
+    ${result.accepted.length ? `<h2>Risques acceptés</h2>${result.accepted.map((a) => `<p><strong>${a.priority}, ${esc(a.id)} : ${esc(a.title)}</strong><br>${esc(acceptText(a.follow.accept))}</p>`).join('')}` : ''}
     <p class="muted">Score : exploitation sur 40, importance de l'actif sur 25, exposition sur 20, protections manquantes sur 15. Textes rédigés automatiquement à partir de sources publiques.</p>`;
+}
+
+/* ------------------------------ Suivi ------------------------------ */
+
+const SLA_DAYS = { '24 h': 1, '48 h': 2, '7 jours': 7, '30 jours': 30 };
+let followId = null;
+const findAlert = (id) => [...result.alerts, ...result.accepted, ...result.done].find((a) => a.id === id);
+
+async function sendFollow(body, message) {
+  saved.infra = (await ctx.api('/api/soc/follow', { method: 'PUT', body })).infra;
+  socHome();
+  render();
+  ctx.toast(message);
+  const li = $(`#soc-body [data-id="${body.id}"]`);
+  if (li) { li.tabIndex = -1; li.focus({ preventScroll: true }); }
+}
+
+function openFollow(a, action) {
+  followId = a.id;
+  const today = localDay();
+  const { owner, due, accept, back } = a.follow;
+  const also = a.also.length ? ` Vaut aussi pour ${a.also.length > 1 ? `les ${a.also.length} autres failles réglées` : "l'autre faille réglée"} par le même correctif.` : '';
+  const head = (title) => `<h2 id="follow-title" class="full">${title}</h2><p class="full muted">${esc(a.title)}, ${esc(a.id)}.${also}</p>`;
+  const foot = (label) => `<p class="form-error full" role="alert"></p><div class="dialog-actions full"><button type="button" class="btn ghost" data-close>Annuler</button><button type="submit" class="btn primary">${label}</button></div>`;
+  const f = $('#follow-form');
+  f.dataset.action = action;
+  f.innerHTML = action === 'assign'
+    ? `${head('Suivi de l\'alerte')}
+      <label>Responsable<input name="owner" value="${esc(owner)}" maxlength="80" list="follow-owners" placeholder="Équipe ou personne"></label>
+      <datalist id="follow-owners">${ownersOf().map((o) => `<option value="${esc(o)}">`).join('')}</datalist>
+      <label>Échéance<input name="due" type="date" value="${due || (owner || !SLA_DAYS[a.sla] ? '' : addDays(today, SLA_DAYS[a.sla]))}"></label>
+      <p class="full note">${SLA_DAYS[a.sla] ? `Délai conseillé : ${esc(a.sla)}.` : "Le correctif n'est pas encore paru."}</p>${foot('Enregistrer')}`
+    : `${head('Accepter le risque')}
+      ${a.exploited ? '<p class="full soc-back"><strong>Des attaques utilisent déjà cette faille.</strong> Préférez un contournement et une date de fin proche.</p>' : ''}
+      <label class="full">Motif<textarea name="reason" rows="3" maxlength="500" placeholder="Machine isolée, remplacement prévu en mars…">${esc(accept?.reason ?? '')}</textarea></label>
+      <label>Décision prise par<input name="by" maxlength="80" value="${esc(accept?.by ?? '')}" placeholder="Nom ou fonction"></label>
+      <label>Jusqu'au<input name="until" type="date" min="${addDays(today, 1)}" max="${addDays(today, 366)}" value="${accept && !back ? accept.until : addDays(today, a.priority === 'P1' ? 30 : 90)}"></label>
+      <p class="full note">L'alerte quitte la liste. Elle revient après cette date, ou plus tôt si sa priorité monte ou si des attaques apparaissent.</p>${foot('Accepter le risque')}`;
+  $('#follow-dialog').showModal();
+  f.querySelector('input, textarea').focus();
 }
 
 /** Ouvre l'analyse sur une alerte précise. */
@@ -6158,6 +6364,21 @@ function bindSoc(deps) {
   $('#soc-edit').addEventListener('click', () => { if (!saved) return; draft = newDraft(); render(); window.scrollTo({ top: 0 }); });
   $('#soc-copy').addEventListener('click', () => { if (result) copy(toMarkdown(result.alerts), 'Alertes copiées, prêtes à coller dans un ticket.'); });
   $('#soc-report').addEventListener('click', () => { if (result) ctx.openReport(reportHtml()); });
+  $('#follow-form').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) $('#follow-dialog').close(); });
+  $('#follow-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const { action } = f.dataset;
+    // Une date incomplète est vide pour le navigateur : ne pas l'effacer en silence
+    if (f.querySelector('[type="date"]').validity.badInput) { f.querySelector('.form-error').textContent = 'Complétez la date.'; return; }
+    const body = { id: followId, action, ...Object.fromEntries(new FormData(f)) };
+    const btn = f.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      await sendFollow(body, action === 'accept' ? `Risque accepté pour ${followId}.` : `Suivi de ${followId} enregistré.`);
+      $('#follow-dialog').close();
+    } catch (err) { f.querySelector('.form-error').textContent = err.message; } finally { btn.disabled = false; }
+  });
   view.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -6188,15 +6409,25 @@ function bindSoc(deps) {
       $('#soc-list').innerHTML = listHtml();
     } else if ('more' in b.dataset) { ui.limit += 20; $('#soc-list').innerHTML = listHtml(); } else if ('copySpl' in b.dataset) {
       copy(b.parentElement.querySelector('pre').textContent, 'Requête copiée.');
+    } else if (b.dataset.follow) {
+      const a = findAlert(b.closest('[data-id]').dataset.id);
+      if (b.dataset.follow !== 'resume') { openFollow(a, b.dataset.follow); return; }
+      try { await sendFollow({ id: a.id, action: 'resume' }, `${a.id} est de nouveau à traiter.`); } catch (err) { ctx.toast(err.message); }
     } else if (b.dataset.done) {
       const { id } = b.closest('[data-id]').dataset;
-      const alert = [...result.alerts, ...result.done].find((a) => a.id === id);
+      const alert = findAlert(id);
       const body = { ids: [id, ...alert.also.map((a) => a.id)], done: b.dataset.done === 'on' };
       try { saved.infra = (await ctx.api('/api/soc/done', { method: 'PUT', body })).infra; socHome(); render(); ctx.toast(b.dataset.done === 'on' ? `${id} marquée comme traitée.` : `${id} remise à traiter.`); } catch (err) { ctx.toast(err.message); }
     }
   });
   view.addEventListener('change', (e) => {
     const { name, value, checked } = e.target;
+    if (name === 'soc-owner' || name === 'soc-late') {
+      if (name === 'soc-owner') ui.owner = value; else ui.late = checked;
+      ui.limit = 10;
+      $('#soc-list').innerHTML = listHtml();
+      return;
+    }
     if (!draft) return;
     if (name === 'tech') {
       if (checked) { draft.rows.push(rowFor(value)); refreshRows(); } else dropRows((r) => r.keys.includes(value));

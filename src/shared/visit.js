@@ -23,10 +23,10 @@ export function visitState({ items, assets, keywords, demo, flux, infra }) {
   let soc = flux ? [] : null;
   if (flux && infra) {
     const r = analyze(flux, infra);
-    for (const [list, open] of [[r.alerts, true], [r.done, false]]) {
+    for (const [list, open, accepted] of [[r.alerts, true, false], [r.accepted, false, true], [r.done, false, false]]) {
       for (const a of list) {
         for (const x of [a, ...a.also]) {
-          soc.push({ id: x.id, head: a.id, title: a.title, rank: SOC_RANK[x.priority], level: x.priority, exploited: Boolean(x.exploited), open, on: x.units });
+          soc.push({ id: x.id, head: a.id, title: a.title, rank: SOC_RANK[x.priority], level: x.priority, exploited: Boolean(x.exploited), open, accepted, worse: a.follow.back === 'worse', on: x.units });
         }
       }
     }
@@ -51,14 +51,14 @@ export function changesSince(base, state) {
   const judge = (x, old, steady) => {
     if (!x.open || !x.on.some((s) => known.has(s))) return null;
     if (!old) return before(x.id) ? null : { kind: 'new' };
-    if (!old[2]) return null; // rouverte à la main
+    if (!old[2] && !x.worse) return null; // rouverte à la main, ou fin d'un risque accepté
     if (x.exploited && !old[1]) return { kind: 'worse', exploited: true };
     return steady && x.rank > old[0] ? { kind: 'worse', from: old[3] } : null;
   };
   const groups = new Map();
   const covered = new Set();
   for (const x of base.soc && state.soc ? state.soc : []) {
-    if (x.open) covered.add(x.id);
+    if (x.open || x.accepted) covered.add(x.id);
     const c = judge(x, base.soc[x.id], sameControls);
     if (!c) continue;
     if (!groups.has(x.head)) groups.set(x.head, []);
@@ -80,7 +80,7 @@ export function changesSince(base, state) {
   const open = new Set([...state.cves, ...(state.soc ?? [])].filter((x) => x.open).map((x) => x.id));
   const closed = new Set([
     ...state.cves.filter((x) => !x.open && base.cves[x.id]?.[2]),
-    ...(base.soc ? state.soc ?? [] : []).filter((x) => !x.open && base.soc[x.id]?.[2]),
+    ...(base.soc ? state.soc ?? [] : []).filter((x) => !x.open && !x.accepted && base.soc[x.id]?.[2]),
   ].map((x) => x.id).filter((id) => !open.has(id)));
   return { rows: rows.sort(order), closed: closed.size };
 }

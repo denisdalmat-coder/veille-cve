@@ -7,6 +7,7 @@ tableau de bord filtrable, fiche de traitement par CVE et moteur d'alertes multi
 - **Analyse de ce PC** : logiciels installés comparés à NVD, 15 indicateurs de protection de Windows, liste d'actions classée. Rien à installer.
 - **Actualité monde et France** : fil d'actualité, analyse par éditeur, tendances sur douze mois, alertes du CERT-FR, rapport imprimable.
 - **Analyse SOC** : vous décrivez votre infrastructure une seule fois (la même liste sert à l'inventaire, à l'accueil et aux alertes), l'application ne garde que les failles récentes qui la concernent et les classe en P1, P2, P3, avec action, délai et requête de chasse Splunk. Les alertes urgentes s'affichent à l'accueil et les nouvelles peuvent être envoyées à vos canaux.
+- **Suivi des alertes SOC** : un responsable, une échéance, les retards à l'accueil, et le risque accepté pour une durée limitée.
 - **Depuis votre dernière visite** : l'accueil résume les failles nouvelles, aggravées, corrigées ou traitées.
 - **Mises à jour automatiques** : nouvelles failles toutes les 2 h, analyse du PC chaque jour, clôture des failles corrigées.
 - **Trois façons de l'utiliser** : le lanceur Windows (avec analyse du PC), le fichier HTML seul, ou un serveur Node.js.
@@ -50,7 +51,7 @@ Le KEV est lu sur le miroir GitHub officiel de la CISA, car cisa.gov refuse les 
 
 ```bash
 npm start            # http://127.0.0.1:8080 (base data/veille.db créée au 1er lancement, sans données fictives)
-npm test             # 87 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
+npm test             # 92 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
 npm run build        # régénère Veille-CVE.html et docs/index.html après une modification
 npm run seed         # réinitialise la base avec le jeu de démonstration
 npm run sync         # synchronise KEV + NVD + EPSS (ou : npm run sync -- kev epss)
@@ -116,6 +117,7 @@ Pipeline de synchronisation (`src/ingest/sync.js`) : **KEV → enrichissement NV
 | `src/shared/soc.js`, `public/js/soc.js` | Analyse SOC : catalogue de technologies, comparaison des versions, notation, rédaction des alertes, formulaire |
 | `src/shared/infra.js` | Liste commune : passage de l'inventaire à l'analyse SOC, et du formulaire à l'inventaire |
 | `src/shared/visit.js`, `public/js/visit.js` | Changements depuis la dernière visite : comparaison, puis encart de l'accueil |
+| `src/shared/soc-follow.js` | Suivi des alertes SOC : responsable, échéance, risque accepté |
 | `src/shared/soc-watch.js` | Surveillance SOC : résumé de l'accueil, détection et envoi des nouvelles alertes |
 | `data/flux-soc.json` | Failles à croiser avec l'infrastructure, produites par la même collecte (`npm run news`) |
 | `.github/workflows/actualite.yml` | Collecte automatique deux fois par jour, publiée dans la branche `actualite` |
@@ -220,6 +222,9 @@ Score sur 100 = exploitation (40) + importance de l'actif (25) + exposition rés
 - **Plusieurs machines du même produit** : chacune est comparée avec sa version, seules celles qui sont touchées sont citées, et la plus exposée fixe le score.
 - **Démonstration** : la quitter, ou enregistrer vos équipements, retire ceux de la démonstration et les failles qui leur étaient liées, sauf les failles importées que vous avez prises en charge.
 - **À l'accueil**, un équipement ajouté depuis la page fait apparaître les failles du catalogue KEV ajoutées depuis 30 jours. Pour y suivre toutes les failles d'une version, ajoutez son CPE par CSV. Retirer un équipement ne clôt pas les failles déjà suivies.
+- **Suivi** : chaque alerte peut recevoir un responsable et une échéance. Le délai conseillé est proposé, vous pouvez le changer. Les retards s'affichent à l'accueil, et la page se filtre par responsable ou par retard. Le suivi vaut pour toutes les failles réglées par le même correctif.
+- **Risque accepté** : motif, personne qui décide et date de fin sont obligatoires, pour un an au plus. L'alerte quitte la liste et le compte des urgences, puis revient le lendemain de la date de fin, ou dès que sa priorité monte ou que des attaques apparaissent. Les risques acceptés figurent dans le rapport SOC. Une fin d'acceptation et un retard se voient dans l'application, mais ne déclenchent pas de notification.
+- **Noms déclaratifs** : l'application n'a pas de comptes. Responsable et décideur sont du texte libre, sans valeur de signature. Seule la dernière décision est gardée.
 - **Notifications** (page *Alertes*, désactivées par défaut) : une nouvelle alerte P1, ou P1 et P2, est envoyée une fois aux canaux choisis, puis de nouveau si sa priorité monte. Contrôle toutes les 30 minutes : avec le serveur en continu (sauf `AUTO_SYNC=0`), sans serveur tant que l'application est ouverte. Ce qui apparaît quand vous décrivez ou modifiez l'infrastructure n'est pas envoyé. Si tous les envois échouent, un nouvel essai a lieu au contrôle suivant. Le message contient le nom des équipements concernés, leur produit et leur version.
 - **Votre description reste sur votre poste** (navigateur, ou base du serveur), hormis les équipements cités dans les notifications que vous activez. L'application télécharge le même fichier public pour tout le monde et fait le tri localement.
 
@@ -318,6 +323,7 @@ L'URL d'un webhook Slack/Teams valant secret, l'interface n'en affiche que l'hô
 | GET / PUT | `/api/soc` | Failles, équipements et protections / enregistrement `{rows[], removed[], controls}` |
 | GET | `/api/visit` | État que l'accueil compare à la visite précédente |
 | PUT | `/api/soc/done` | Alertes traitées ou à reprendre `{ids[], done}` |
+| PUT | `/api/soc/follow` | Suivi d'une alerte `{id, action}` : `assign` avec `{owner, due}`, `accept` avec `{reason, by, until}`, ou `resume` |
 | GET | `/api/soc/summary` | Alertes SOC par priorité, trois plus urgentes, derniers envois |
 | PUT | `/api/soc/watch` | Notifications SOC `{enabled, level: "P1" ou "P2", channel_ids[]}` |
 | GET | `/api/cves?…filtres&sort=&dir=&page=&page_size=` | Liste paginée (tri : priority, cvss, epss, detected, published, sla, id, vendor, status) |

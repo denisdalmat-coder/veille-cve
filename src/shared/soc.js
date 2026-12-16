@@ -7,6 +7,7 @@
  * L'infrastructure reste sur le poste : seul le fichier public des failles est téléchargé.
  */
 import { CWE_FR, vendorKey, vendorName } from './news.js';
+import { acceptState, cleanFollow, followOf, followText, localDay } from './soc-follow.js';
 
 export const SOC_URL = 'https://raw.githubusercontent.com/denisdalmat-coder/veille-cve/actualite/flux-soc.json';
 export const SOC_DAYS = 30; // failles publiées
@@ -108,7 +109,7 @@ export function cleanInfra(raw) {
   const controls = Object.fromEntries(Object.keys(CONTROLS).map((k) => [k, raw.controls?.[k] === true]));
   const done = {};
   for (const [id, d] of Object.entries(raw.done ?? {}).slice(-3000)) if (/^CVE-\d{4}-\d{4,}$/.test(id)) done[id] = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
-  return { techs, others, controls, done };
+  return { techs, others, controls, done, follow: cleanFollow(raw.follow) };
 }
 
 /* ------------------------------ Versions ------------------------------ */
@@ -459,7 +460,7 @@ function hitsOf(c, infra) {
 }
 
 /** Résultat complet : alertes triées, et ce qui a été écarté avec la raison. */
-export function analyze(flux, infra) {
+export function analyze(flux, infra, today = localDay()) {
   const alerts = [];
   const dropped = { outside: 0, version: [], low: 0 };
   const elsewhere = [];
@@ -482,7 +483,10 @@ export function analyze(flux, infra) {
   alerts.sort((a, b) => b.score.total - a.score.total || (b.c.epss ?? 0) - (a.c.epss ?? 0) || b.c.id.localeCompare(a.c.id));
   // Les failles traitées sont groupées à part : une nouvelle faille du même produit redonne une alerte
   const isDone = (a) => Object.hasOwn(infra.done, a.c.id);
-  return { alerts: groupAlerts(alerts.filter((a) => !isDone(a))), done: groupAlerts(alerts.filter(isDone)), dropped, elsewhere: elsewhere.sort((a, b) => b.date.localeCompare(a.date)), total: flux.cves.length };
+  // De même pour un risque accepté, tant que la décision tient
+  const isHeld = (a) => !isDone(a) && acceptState(infra.follow?.[a.c.id]?.accept, { priority: a.priority, exploited: isExploited(a.c) }, today) === 'held';
+  const groups = (test) => groupAlerts(alerts.filter(test)).map((g) => ({ ...g, follow: followOf(g, infra.follow, today) }));
+  return { alerts: groups((a) => !isDone(a) && !isHeld(a)), accepted: groups(isHeld), done: groups(isDone), dropped, elsewhere: elsewhere.sort((a, b) => b.date.localeCompare(a.date)), total: flux.cves.length };
 }
 
 /** Machines touchées, réunies par produit et version. */
@@ -539,7 +543,7 @@ export function toMarkdown(alerts) {
 * **Score de Risque Calculé :** ${a.score.total}/100 (${scoreLine(a)})
 * **Actifs impactés chez nous :** ${assetLine(a)}
 * **Analyse d'exposition et de menace :** ${a.analysis}
-* **Action recommandée & Délai (SLA) :** ${a.action}${a.also.length ? `\n* **Réglées par le même correctif :** ${a.also.map((x) => x.id).join(', ')}` : ''}
+* **Action recommandée & Délai (SLA) :** ${a.action}${a.also.length ? `\n* **Réglées par le même correctif :** ${a.also.map((x) => x.id).join(', ')}` : ''}${a.follow && followText(a.follow) ? `\n* **Suivi :** ${followText(a.follow)}` : ''}
 * **Requête de chasse (Hunting) :** ${a.hunt}
 \`\`\`spl
 ${a.spl}

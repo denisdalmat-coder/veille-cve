@@ -18,9 +18,10 @@ import {
   PC_PERIMETER, fixedVersion, highestVersion, identifySoftware, normalizeScan, nvdAnyVersion, nvdQueries, pcIndicators, pcMatch,
 } from '/shared/pc.js';
 import { NEWS_URL, isNews, newest } from '/shared/news.js';
-import { SOC_URL, cleanInfra, isSoc } from '/shared/soc.js';
+import { SOC_URL, analyze, cleanInfra, isSoc } from '/shared/soc.js';
 import { applyRows, infraOf, legacyRows, rowsOf } from '/shared/infra.js';
 import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from '/shared/soc-watch.js';
+import { saveFollow } from '/shared/soc-follow.js';
 import { visitState } from '/shared/visit.js';
 import { deliver } from './notify.js';
 
@@ -745,7 +746,7 @@ async function loadFlux({ online = true } = {}) {
   return fluxCache;
 }
 const socSaved = () => cleanInfra(db.settings.soc_infra ?? {});
-const saveSoc = ({ controls, done }) => { db.settings.soc_infra = { controls, done, shared: true }; };
+const saveSoc = ({ controls, done, follow }) => { db.settings.soc_infra = { controls, done, follow, shared: true }; };
 const socRows = () => rowsOf(sortedAssets(), new Set(db.settings.demo ? globalThis.VEILLE_DATASET?.assets.map((a) => a.id) : []));
 const socInfra = () => infraOf(socRows(), socSaved());
 const socWatch = () => cleanWatch(db.settings.soc_watch);
@@ -812,6 +813,15 @@ route('PUT', '/api/soc/done', ({ body }) => {
   const s = socSaved();
   for (const id of Array.isArray(body.ids) ? body.ids : []) { if (body.done) s.done[id] = nowIso().slice(0, 10); else delete s.done[id]; }
   saveSoc(cleanInfra(s));
+  save();
+  return { infra: socInfra() };
+});
+/** Responsable, échéance, risque accepté. */
+route('PUT', '/api/soc/follow', async ({ body }) => {
+  const flux = await loadFlux();
+  if (!socInfra()) throw new HttpError(409, "Décrivez d'abord votre infrastructure.");
+  const s = socSaved();
+  saveSoc({ ...s, follow: saveFollow(s.follow, analyze(flux, socInfra()), body) });
   save();
   return { infra: socInfra() };
 });
