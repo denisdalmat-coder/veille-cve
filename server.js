@@ -16,7 +16,7 @@ import { DEFAULT_SLA_DAYS } from './src/shared/scoring.js';
 import { NEWS_URL, isNews, newest } from './src/shared/news.js';
 import { SOC_URL, analyze, cleanInfra, isSoc } from './src/shared/soc.js';
 import { applyRows, infraOf, legacyRows, rowsOf } from './src/shared/infra.js';
-import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from './src/shared/soc-watch.js';
+import { cleanWatch, dropChannel, publicWatch, rebase, runReminder, runWatch, saveWatch, socSummary } from './src/shared/soc-watch.js';
 import { saveFollow } from './src/shared/soc-follow.js';
 import { cleanTool, saveTool } from './src/shared/soc-ticket.js';
 import { visitState } from './src/shared/visit.js';
@@ -163,7 +163,8 @@ function checkSoc() {
   watching ??= (async () => {
     if (!socInfra()) return { created: 0 };
     const flux = await loadFlux();
-    return runWatch({ flux, infra: socInfra(), load: socWatch, store: setWatch, send: (ids, events) => sendTo(db, ids, events) });
+    const pass = { flux, infra: socInfra(), load: socWatch, store: setWatch, send: (ids, events, kind) => sendTo(db, ids, events, kind) };
+    return { ...await runWatch(pass), ...await runReminder({ ...pass, hour: config.digestHour }) };
   })().finally(() => { watching = null; });
   return watching;
 }

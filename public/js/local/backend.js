@@ -20,7 +20,7 @@ import {
 import { NEWS_URL, isNews, newest } from '/shared/news.js';
 import { SOC_URL, analyze, cleanInfra, isSoc } from '/shared/soc.js';
 import { applyRows, infraOf, legacyRows, rowsOf } from '/shared/infra.js';
-import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from '/shared/soc-watch.js';
+import { cleanWatch, dropChannel, publicWatch, rebase, runReminder, runWatch, saveWatch, socSummary } from '/shared/soc-watch.js';
 import { saveFollow } from '/shared/soc-follow.js';
 import { cleanTool, saveTool } from '/shared/soc-ticket.js';
 import { visitState } from '/shared/visit.js';
@@ -777,14 +777,15 @@ function checkSoc() {
   watching ??= (async () => {
     if (!socInfra()) return { created: 0 };
     const flux = await loadFlux();
-    return runWatch({
+    const pass = {
       flux, infra: socInfra(), load: socWatch, store: setWatch,
-      send: async (ids, events) => {
+      send: async (ids, events, kind) => {
         const results = [];
-        for (const ch of db.channels.filter((c) => ids.includes(c.id))) results.push(await deliver(ch, events, 'realtime', { desktop: db.settings.desktop }));
+        for (const ch of db.channels.filter((c) => ids.includes(c.id))) results.push(await deliver(ch, events, kind, { desktop: db.settings.desktop }));
         return results;
       },
-    });
+    };
+    return { ...await runWatch(pass), ...await runReminder(pass) };
   })().finally(() => { watching = null; });
   return watching;
 }

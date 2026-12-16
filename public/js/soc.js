@@ -189,7 +189,7 @@ function render() {
 
 /* ------------------------------ Accueil ------------------------------ */
 
-const watchText = (w) => (w?.enabled ? `Les nouvelles alertes ${w.level === 'P2' ? 'P1 et P2' : 'P1'} sont envoyées à vos canaux.` : 'Aucune notification n\'est envoyée pour l\'instant.');
+const watchText = (w) => (w?.enabled ? `Les nouvelles alertes ${w.level === 'P2' ? 'P1 et P2' : 'P1'}${w.remind ? ' et les rappels sont envoyés' : ' sont envoyées'} à vos canaux.` : w?.remind ? 'Seuls les rappels sont envoyés à vos canaux.' : 'Aucune notification n\'est envoyée pour l\'instant.');
 
 export async function socHome() {
   const s = await ctx.api('/api/soc/summary').catch(() => null);
@@ -228,7 +228,7 @@ export async function socWatchCard(channels) {
   const el = $('#soc-watch');
   const s = await ctx.api('/api/soc/summary').catch(() => null);
   if (!s) { el.innerHTML = '<h2>Alertes de l\'analyse SOC</h2><p class="muted">Le relevé des failles n\'a pas pu être lu.</p>'; return; }
-  const head = '<header class="card-head"><h2>Alertes de l\'analyse SOC</h2><p class="muted">Prévient quand une nouvelle faille urgente touche l\'infrastructure que vous avez décrite</p></header>';
+  const head = '<header class="card-head"><h2>Alertes de l\'analyse SOC</h2><p class="muted">Prévient quand une nouvelle faille urgente touche votre infrastructure, et relance sur ce qui traîne</p></header>';
   if (!s.described) { el.innerHTML = `${head}<p>Décrivez d'abord votre infrastructure.</p><a class="btn" href="#v=soc">Décrire mon infrastructure</a>`; return; }
   const w = s.watch;
   // Sans serveur, un e-mail ne peut partir que d'un clic
@@ -236,12 +236,13 @@ export async function socWatchCard(channels) {
   el.innerHTML = `${head}<form id="watch-form" class="watch-form">
       <label class="checkline"><input type="checkbox" name="enabled" ${w.enabled ? 'checked' : ''}> Envoyer les nouvelles alertes</label>
       <label>Priorités<select name="level"><option value="P1">P1 seulement</option><option value="P2" ${w.level === 'P2' ? 'selected' : ''}>P1 et P2</option></select></label>
+      <label class="checkline wide"><input type="checkbox" name="remind" ${w.remind ? 'checked' : ''}> <span>Envoyer un rappel des retards et des risques acceptés qui prennent fin<span class="cell-sub">Un message par jour au plus, dès 8 h. Chaque alerte y revient une fois par semaine tant qu'elle n'est pas réglée</span></span></label>
       <fieldset><legend>Canaux</legend>${channels.map((c) => `<label class="checkline"><input type="checkbox" name="channel" value="${c.id}" data-active="${c.enabled}" ${manual(c) ? 'disabled' : w.channel_ids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}${manual(c) ? ' (pas d\'envoi automatique)' : c.enabled ? '' : ' (inactif)'}</label>`).join('') || '<p class="muted">Créez d\'abord un canal ci-dessus.</p>'}</fieldset>
       <p class="form-error" role="alert"></p>
       <button type="submit" class="btn primary">Enregistrer</button>
     </form>
-    <p class="note">Le message contient le nom des équipements concernés, leur produit et leur version. Le relevé des failles est actualisé deux fois par jour${globalThis.VEILLE_BACKEND ? '. La surveillance fonctionne tant que l\'application est ouverte' : ''}.</p>
-    ${w.log.length ? `<h3>Derniers envois</h3><ul class="plain">${w.log.slice(0, 5).map((e) => `<li>${new Date(e.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}, ${plural(e.ids.length, 'alerte')} : ${e.ids.slice(0, 4).map(nvd).join(', ')}${e.ids.length > 4 ? '…' : ''}<span class="cell-sub">${esc(SENT[e.status] ?? e.status)}${e.channels.length ? ` à ${esc(e.channels.join(', '))}` : ''}${e.error ? ` (${esc(e.error)})` : ''}</span></li>`).join('')}</ul>` : ''}`;
+    <p class="note">Le message contient le nom des équipements concernés, leur produit et leur version. Le rappel ajoute le responsable, le ticket et le motif d'acceptation. Le relevé des failles est actualisé deux fois par jour${globalThis.VEILLE_BACKEND ? '. La surveillance fonctionne tant que l\'application est ouverte' : ''}.</p>
+    ${w.log.length ? `<h3>Derniers envois</h3><ul class="plain">${w.log.slice(0, 5).map((e) => `<li>${new Date(e.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}, ${e.kind === 'reminder' ? 'rappel pour ' : ''}${plural(e.ids.length, 'alerte')} : ${e.ids.slice(0, 4).map(nvd).join(', ')}${e.ids.length > 4 ? '…' : ''}<span class="cell-sub">${esc(SENT[e.status] ?? e.status)}${e.channels.length ? ` à ${esc(e.channels.join(', '))}` : ''}${e.error ? ` (${esc(e.error)})` : ''}</span></li>`).join('')}</ul>` : ''}`;
 }
 
 export async function loadSoc() {
@@ -394,12 +395,12 @@ export function bindSoc(deps) {
   $('#soc-watch').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
-    const body = { enabled: f.enabled.checked, level: f.level.value, channel_ids: [...f.querySelectorAll('[name="channel"]:checked')].map((i) => Number(i.value)) };
+    const body = { enabled: f.enabled.checked, remind: f.remind.checked, level: f.level.value, channel_ids: [...f.querySelectorAll('[name="channel"]:checked')].map((i) => Number(i.value)) };
     try {
       watch = await ctx.api('/api/soc/watch', { method: 'PUT', body });
       $('.form-error', f).textContent = '';
       const active = f.querySelector('[name="channel"][data-active="true"]:checked');
-      ctx.toast(!watch.enabled ? 'Notifications désactivées.' : active ? 'Notifications enregistrées pour les prochaines alertes.' : 'Réglage enregistré, mais rien ne partira : activez d\'abord un des canaux choisis.');
+      ctx.toast(!watch.enabled && !watch.remind ? 'Notifications désactivées.' : active ? (watch.remind ? 'Enregistré. Le rappel part au prochain contrôle s\'il y a lieu.' : 'Notifications enregistrées pour les prochaines alertes.') : 'Réglage enregistré, mais rien ne partira : activez d\'abord un des canaux choisis.');
       socHome();
     } catch (err) { $('.form-error', f).textContent = err.message; }
   });

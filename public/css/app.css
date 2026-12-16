@@ -639,6 +639,9 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .watch-form > label:not(.checkline) { display: grid; gap: 4px; }
 .watch-form .checkline { display: flex; align-items: center; gap: 8px; min-height: 36px; }
 .watch-form fieldset { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 2px 22px; padding: 0; border: 0; }
+#soc-watch h3 { margin-top: 16px; }
+.watch-form .wide { flex: 1 1 100%; align-items: flex-start; }
+.watch-form .wide input { margin-top: 4px; flex: none; }
 .watch-form .form-error { flex: 1 1 100%; }
 .watch-form .form-error:empty { display: none; }
 .soc-alert { --level: var(--tier-medium); border-left: 5px solid var(--level); }

@@ -4,27 +4,36 @@
  *
  * « Nouvelle » = absente du dernier passage, ou passée à une priorité plus haute. Ce qui est déjà affiché
  * quand l'infrastructure est décrite ou modifiée n'est pas notifié : la personne vient de le voir.
+ *
+ * Rappel : au plus un message par jour. Chaque retard ou fin d'acceptation y figure une fois, puis une fois par semaine.
  */
 import { analyze, assetText } from './soc.js';
 import { HttpError, statusOf } from './model.js';
+import { acceptText, addDays, daysBetween, followText, localDay } from './soc-follow.js';
 
 const RANK = { P3: 1, P2: 2, P1: 3 };
 const TIER = { P1: 'critical', P2: 'high', P3: 'medium' };
 const rank = (p) => RANK[p] ?? 0;
 const MAX_SEEN = 3000;
 const MAX_LOG = 20;
+const REPEAT = 7; // jours avant de rappeler la même chose
+const AHEAD = 7; // jours avant la fin d'une acceptation
 
 /** N'accepte que des valeurs connues : le contenu peut venir d'une sauvegarde importée. `seen` vaut null avant le premier passage. */
 export function cleanWatch(raw) {
   const w = raw && typeof raw === 'object' ? raw : {};
   const isId = (id) => /^CVE-\d{4}-\d{4,}$/.test(id);
+  const isDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d ?? '');
   return {
     enabled: w.enabled === true,
+    remind: w.remind === true,
+    reminded_on: isDate(w.reminded_on) ? w.reminded_on : '',
+    reminded: Object.fromEntries(Object.entries(w.reminded && typeof w.reminded === 'object' ? w.reminded : {}).filter(([k, d]) => /^[a-z]+:CVE-\d{4}-\d{4,}:[\d-]*$/.test(k) && isDate(d)).slice(-MAX_SEEN)),
     level: w.level === 'P2' ? 'P2' : 'P1',
     channel_ids: [...new Set((Array.isArray(w.channel_ids) ? w.channel_ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))],
     seen: w.seen && typeof w.seen === 'object' ? Object.fromEntries(Object.entries(w.seen).filter(([id, p]) => isId(id) && RANK[p]).slice(-MAX_SEEN)) : null,
     log: (Array.isArray(w.log) ? w.log : []).slice(0, MAX_LOG)
-      .map((e) => ({ at: String(e?.at ?? ''), ids: (Array.isArray(e?.ids) ? e.ids : []).filter(isId), status: String(e?.status ?? ''), channels: (Array.isArray(e?.channels) ? e.channels : []).map(String), error: e?.error ? String(e.error) : null })),
+      .map((e) => ({ kind: e?.kind === 'reminder' ? 'reminder' : 'alert', at: String(e?.at ?? ''), ids: (Array.isArray(e?.ids) ? e.ids : []).filter(isId), status: String(e?.status ?? ''), channels: (Array.isArray(e?.channels) ? e.channels : []).map(String), error: e?.error ? String(e.error) : null })),
   };
 }
 
@@ -86,27 +95,87 @@ export async function runWatch({ flux, infra, load, store, send }) {
   if (status === 'failed') { // rien n'est parti : nouvel essai au prochain passage
     for (const a of fresh) { if (before.seen[a.id]) now.seen[a.id] = before.seen[a.id]; else delete now.seen[a.id]; }
   }
-  const entry = {
-    at: new Date().toISOString(), ids: fresh.map((a) => a.id), status, channels: results.filter((r) => r.status === 'sent').map((r) => r.channel),
-    error: results.find((r) => r.status === 'failed')?.error ?? null,
-  };
-  const retry = now.log[0]?.status === 'failed'; // l'échec précédent est remplacé par le nouvel essai
-  store({ ...now, log: [entry, ...now.log.slice(retry ? 1 : 0)].slice(0, MAX_LOG) });
+  store({ ...now, log: addLog(now.log, 'alert', fresh, results, status) });
   return { created: fresh.length, status };
 }
 
+function addLog(log, kind, alerts, results, status) {
+  const entry = {
+    kind, at: new Date().toISOString(), ids: alerts.map((a) => a.id), status, channels: results.filter((r) => r.status === 'sent').map((r) => r.channel),
+    error: results.find((r) => r.status === 'failed')?.error ?? null,
+  };
+  const last = log.findIndex((e) => e.kind === kind);
+  // L'échec précédent est remplacé par le nouvel essai ; un rappel sans canal actif est aussi retenté
+  const retried = kind === 'reminder' ? ['failed', 'no_channel'] : ['failed'];
+  return [entry, ...log.filter((e, i) => i !== last || !retried.includes(e.status))].slice(0, MAX_LOG);
+}
+
+const days = (n) => `${n} jour${n > 1 ? 's' : ''}`;
+/** Ce qui demande une relance aujourd'hui : retards, acceptations finies ou proches de leur fin. */
+function remindersOf(flux, infra, today) {
+  const r = analyze(flux, infra, today);
+  const list = [];
+  for (const a of r.alerts) {
+    const { back, late, due, accept } = a.follow;
+    if (back) list.push({ a, kind: back === 'worse' ? 'worse' : 'ended', date: accept.until, why: `${back === 'worse' ? "La faille s'est aggravée depuis que le risque a été accepté" : "L'acceptation du risque a pris fin"}. ${acceptText(accept)}` });
+    else if (late) list.push({ a, kind: 'late', date: due, why: `${days(daysBetween(due, today))} de retard` });
+  }
+  for (const a of r.accepted) {
+    const { accept } = a.follow;
+    const left = daysBetween(today, accept.until);
+    // Une acceptation courte n'est pas rappelée aussitôt décidée
+    const ahead = accept.at ? Math.min(AHEAD, Math.floor(daysBetween(accept.at, accept.until) / 2)) : AHEAD;
+    if (left <= ahead) list.push({ a, kind: 'ending', date: accept.until, why: `L'acceptation du risque prend fin ${left ? `dans ${days(left)}` : "aujourd'hui"}. ${acceptText(accept)}` });
+  }
+  return list;
+}
+
+/** Relances à envoyer, et mémoire à garder si l'envoi réussit. */
+export function planReminder(flux, infra, watch, today = localDay()) {
+  const reminded = {};
+  const items = [];
+  for (const x of remindersOf(flux, infra, today)) {
+    // Le groupe peut changer de tête : une relance faite pour l'une de ses failles compte
+    const last = [x.a, ...x.a.also].map((m) => watch.reminded[`${x.kind}:${m.id}:${x.date}`]).filter(Boolean).sort().at(-1);
+    const send = !last || addDays(last, REPEAT) <= today;
+    reminded[`${x.kind}:${x.a.id}:${x.date}`] = send ? today : last;
+    if (send) items.push(x);
+  }
+  return { items, reminded };
+}
+
+export function reminderEvent({ a, kind, date, why }) {
+  const follow = followText({ ...a.follow, late: false });
+  return { ...socEvent(a), rule_name: 'Rappel SOC', reasons: [why, ...(follow ? [follow] : [])], reminder: { kind, date, owner: a.follow.owner, ticket: a.follow.ticket } };
+}
+
+/** Un rappel par jour au plus, à partir de l'heure indiquée. Tant que rien n'est parti, il est retenté au passage suivant. */
+export async function runReminder({ flux, infra, load, store, send, hour = 8, now = new Date() }) {
+  const before = cleanWatch(load());
+  const today = localDay(now);
+  if (!infra || !before.remind || before.reminded_on === today || now.getHours() < hour) return { reminded: 0 };
+  const { items, reminded } = planReminder(flux, infra, before, today);
+  if (!items.length) return { reminded: 0 };
+  const results = await send(before.channel_ids, items.map(reminderEvent), 'reminder');
+  const status = statusOf(results);
+  const after = cleanWatch(load());
+  const log = addLog(after.log, 'reminder', items.map((x) => x.a), results, status);
+  store({ ...after, log, ...(['sent', 'partial'].includes(status) ? { reminded, reminded_on: today } : {}) });
+  return { reminded: items.length, status };
+}
+
 export function saveWatch(watch, body, channels) {
-  const next = cleanWatch({ ...watch, enabled: body.enabled, level: body.level, channel_ids: body.channel_ids });
+  const next = cleanWatch({ ...watch, enabled: body.enabled, remind: body.remind, level: body.level, channel_ids: body.channel_ids });
   next.channel_ids = next.channel_ids.filter((id) => channels.some((c) => c.id === id));
-  if (next.enabled && !next.channel_ids.length) throw new HttpError(400, 'Choisissez au moins un canal.');
+  if ((next.enabled || next.remind) && !next.channel_ids.length) throw new HttpError(400, 'Choisissez au moins un canal.');
   return next;
 }
 /** Un canal supprimé ne doit plus être visé ; sans canal restant, la notification s'arrête. */
 export function dropChannel(watch, id) {
   const channel_ids = watch.channel_ids.filter((c) => c !== id);
-  return { ...watch, channel_ids, enabled: watch.enabled && channel_ids.length > 0 };
+  return { ...watch, channel_ids, enabled: watch.enabled && channel_ids.length > 0, remind: watch.remind && channel_ids.length > 0 };
 }
-export const publicWatch = ({ seen, ...w }) => w;
+export const publicWatch = ({ seen, reminded, reminded_on, ...w }) => w;
 
 /** Ce que l'accueil affiche. */
 export function socSummary(flux, infra, watch) {

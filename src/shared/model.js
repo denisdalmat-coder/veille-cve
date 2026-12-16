@@ -586,9 +586,19 @@ export function eventLine(e) {
   return `${ICON[e.tier] ?? ''} ${e.cve_id} · ${TIER_LABEL[e.tier]} (${e.priority}/100) · CVSS ${e.cvss ?? 'n/a'} · EPSS ${e.epss != null ? (e.epss * 100).toFixed(1) + ' %' : 'n/a'}${flags.length ? ' · ' + flags.join(' · ') : ''}`;
 }
 
+/** « Rappel : 2 alertes en retard et 1 risque à réexaminer » */
+function reminderHead(events) {
+  const count = (kinds, one, many) => { const n = events.filter((e) => kinds.includes(e.reminder?.kind)).length; return n ? `${n} ${n > 1 ? many : one}` : null; };
+  const parts = [
+    count(['late'], 'alerte en retard', 'alertes en retard'), count(['ended', 'worse'], 'risque à réexaminer', 'risques à réexaminer'),
+    count(['ending'], 'risque accepté bientôt à son terme', 'risques acceptés bientôt à leur terme'),
+  ].filter(Boolean);
+  return `Rappel : ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}` : parts[0]}`;
+}
+
 export function formatMessage(events, { kind = 'realtime', baseUrl = '' } = {}) {
   const worst = events.reduce((m, e) => Math.max(m, e.priority), 0);
-  const head = events.length === 1
+  const head = kind === 'reminder' ? reminderHead(events) : events.length === 1
     ? `${ICON[events[0].tier] ?? ''} [${TIER_LABEL[events[0].tier]}] ${events[0].cve_id} — ${events[0].title}`
     : kind === 'digest'
       ? `Digest quotidien veille CVE : ${events.length} alerte(s), priorité max ${worst}/100`
@@ -646,7 +656,7 @@ export function teamsPayload(events, msg) {
 
 export function webhookPayload(events, msg, kind) {
   return {
-    type: kind === 'digest' ? 'cve.digest' : 'cve.alert',
+    type: { digest: 'cve.digest', reminder: 'cve.reminder' }[kind] ?? 'cve.alert',
     sent_at: new Date().toISOString(),
     summary: msg.subject,
     alerts: events.map((e) => ({ ...e, url: msg.link(e) })),

@@ -8,6 +8,7 @@ tableau de bord filtrable, fiche de traitement par CVE et moteur d'alertes multi
 - **Actualité monde et France** : fil d'actualité, analyse par éditeur, tendances sur douze mois, alertes du CERT-FR, rapport imprimable.
 - **Analyse SOC** : vous décrivez votre infrastructure une seule fois (la même liste sert à l'inventaire, à l'accueil et aux alertes), l'application ne garde que les failles récentes qui la concernent et les classe en P1, P2, P3, avec action, délai et requête de chasse Splunk. Les alertes urgentes s'affichent à l'accueil et les nouvelles peuvent être envoyées à vos canaux.
 - **Suivi des alertes SOC** : un responsable, une échéance, les retards à l'accueil, le risque accepté pour une durée limitée, et un ticket préparé pour GLPI, Jira, ServiceNow ou un autre outil.
+- **Rappels** : un message par jour au plus pour les alertes en retard et les risques acceptés qui prennent fin.
 - **Depuis votre dernière visite** : l'accueil résume les failles nouvelles, aggravées, corrigées ou traitées.
 - **Mises à jour automatiques** : nouvelles failles toutes les 2 h, analyse du PC chaque jour, clôture des failles corrigées.
 - **Trois façons de l'utiliser** : le lanceur Windows (avec analyse du PC), le fichier HTML seul, ou un serveur Node.js.
@@ -51,7 +52,7 @@ Le KEV est lu sur le miroir GitHub officiel de la CISA, car cisa.gov refuse les 
 
 ```bash
 npm start            # http://127.0.0.1:8080 (base data/veille.db créée au 1er lancement, sans données fictives)
-npm test             # 96 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
+npm test             # 100 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
 npm run build        # régénère Veille-CVE.html et docs/index.html après une modification
 npm run seed         # réinitialise la base avec le jeu de démonstration
 npm run sync         # synchronise KEV + NVD + EPSS (ou : npm run sync -- kev epss)
@@ -67,7 +68,7 @@ Variables d'environnement utiles (toutes facultatives) :
 | `AUTO_SYNC` / `SYNC_INTERVAL_MIN` | `1` / `120` | Synchronisation automatique des sources (`AUTO_SYNC=0` pour la couper) |
 | `NVD_API_KEY` | — | Clé NVD (50 requêtes / 30 s au lieu de 5) — [demande gratuite](https://nvd.nist.gov/developers/request-an-api-key) |
 | `NVD_LOOKBACK_DAYS` | `7` | Fenêtre de la première synchronisation NVD |
-| `DIGEST_HOUR` | `8` | Heure locale d'envoi du digest quotidien |
+| `DIGEST_HOUR` | `8` | Heure locale d'envoi du digest quotidien, et heure à partir de laquelle part le rappel SOC |
 | `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASS` `SMTP_FROM` | — / 587 | Serveur d'envoi des e-mails (secrets jamais stockés en base) |
 | `PUBLIC_URL` | `http://localhost:8080` | Lien inséré dans les notifications |
 | `HTTP_TIMEOUT_MS` / `HTTP_USER_AGENT` | `30000` / `veille-cve-meteo/1.0` | Appels sortants |
@@ -119,7 +120,7 @@ Pipeline de synchronisation (`src/ingest/sync.js`) : **KEV → enrichissement NV
 | `src/shared/visit.js`, `public/js/visit.js` | Changements depuis la dernière visite : comparaison, puis encart de l'accueil |
 | `src/shared/soc-follow.js` | Suivi des alertes SOC : responsable, échéance, risque accepté, numéro de ticket |
 | `src/shared/soc-ticket.js` | Ticket préparé pour GLPI, Jira, ServiceNow ou un autre outil |
-| `src/shared/soc-watch.js` | Surveillance SOC : résumé de l'accueil, détection et envoi des nouvelles alertes |
+| `src/shared/soc-watch.js` | Surveillance SOC : résumé de l'accueil, détection et envoi des nouvelles alertes, rappel quotidien |
 | `data/flux-soc.json` | Failles à croiser avec l'infrastructure, produites par la même collecte (`npm run news`) |
 | `.github/workflows/actualite.yml` | Collecte automatique deux fois par jour, publiée dans la branche `actualite` |
 | `data/actualite.json` | Relevé fourni avec l'application, utilisé tant qu'aucun plus récent n'est joignable |
@@ -224,7 +225,7 @@ Score sur 100 = exploitation (40) + importance de l'actif (25) + exposition rés
 - **Démonstration** : la quitter, ou enregistrer vos équipements, retire ceux de la démonstration et les failles qui leur étaient liées, sauf les failles importées que vous avez prises en charge.
 - **À l'accueil**, un équipement ajouté depuis la page fait apparaître les failles du catalogue KEV ajoutées depuis 30 jours. Pour y suivre toutes les failles d'une version, ajoutez son CPE par CSV. Retirer un équipement ne clôt pas les failles déjà suivies.
 - **Suivi** : chaque alerte peut recevoir un responsable et une échéance. Le délai conseillé est proposé, vous pouvez le changer. Les retards s'affichent à l'accueil, et la page se filtre par responsable ou par retard. Le suivi vaut pour toutes les failles réglées par le même correctif.
-- **Risque accepté** : motif, personne qui décide et date de fin sont obligatoires, pour un an au plus. L'alerte quitte la liste et le compte des urgences, puis revient le lendemain de la date de fin, ou dès que sa priorité monte ou que des attaques apparaissent. Les risques acceptés figurent dans le rapport SOC. Une fin d'acceptation et un retard se voient dans l'application, mais ne déclenchent pas de notification.
+- **Risque accepté** : motif, personne qui décide et date de fin sont obligatoires, pour un an au plus. L'alerte quitte la liste et le compte des urgences, puis revient le lendemain de la date de fin, ou dès que sa priorité monte ou que des attaques apparaissent. Les risques acceptés figurent dans le rapport SOC. Une fin d'acceptation et un retard se voient dans l'application, et peuvent déclencher un rappel.
 - **Tickets** : « Créer un ticket » ouvre votre outil et vous validez vous-même. L'application n'enregistre que l'adresse de l'outil, jamais de mot de passe ni de clé d'accès. Le numéro noté sur l'alerte devient un lien ; l'état du ticket n'est pas relu.
   - **GLPI** : titre et description remplis, pour les comptes qui ont l'interface technicien. Comportement lu dans le code de GLPI 10 et de la version en développement, non décrit dans sa documentation.
   - **ServiceNow** : nouvel incident avec titre et description remplis, par la méthode que décrit l'éditeur. L'affichage « workspace » peut l'ignorer.
@@ -232,6 +233,7 @@ Score sur 100 = exploitation (40) + importance de l'actif (25) + exposition rés
   - Quand la description est remplie par le lien, le nom de vos équipements reste dans l'historique du navigateur et les journaux du serveur de tickets. Décochez « Remplir aussi la description » pour l'éviter.
 - **Noms déclaratifs** : l'application n'a pas de comptes. Responsable et décideur sont du texte libre, sans valeur de signature. Seule la dernière décision est gardée.
 - **Notifications** (page *Alertes*, désactivées par défaut) : une nouvelle alerte P1, ou P1 et P2, est envoyée une fois aux canaux choisis, puis de nouveau si sa priorité monte. Contrôle toutes les 30 minutes : avec le serveur en continu (sauf `AUTO_SYNC=0`), sans serveur tant que l'application est ouverte. Ce qui apparaît quand vous décrivez ou modifiez l'infrastructure n'est pas envoyé. Si tous les envois échouent, un nouvel essai a lieu au contrôle suivant. Le message contient le nom des équipements concernés, leur produit et leur version.
+- **Rappels** (même endroit, désactivés par défaut) : un message par jour au plus, au premier contrôle à partir de 8 h, réunit les alertes en retard, les risques acceptés qui prennent fin dans 7 jours ou moins, et ceux à réexaminer parce que l'acceptation est finie ou que la faille s'est aggravée. Pour une acceptation de moins de 14 jours, le préavis est réduit à la moitié de sa durée. La même chose est répétée une fois par semaine tant qu'elle n'est pas réglée ; changer l'échéance ou la date de fin repart de zéro. Sans serveur, le rappel ne part que si l'application est ouverte, et jamais par e-mail. Le message contient en plus le responsable, le numéro de ticket et le motif d'acceptation.
 - **Votre description reste sur votre poste** (navigateur, ou base du serveur), hormis les équipements cités dans les notifications que vous activez. L'application télécharge le même fichier public pour tout le monde et fait le tri localement.
 
 ### 3.6 Depuis votre dernière visite
@@ -311,7 +313,7 @@ La collecte (NVD : plus de 35 000 fiches) est trop lourde pour un navigateur. El
 | Type | Configuration | Format |
 |---|---|---|
 | Journal local | — | Console du serveur (démo, tests) |
-| Webhook | URL + secret HMAC facultatif | `POST` JSON `{type: "cve.alert" | "cve.digest", sent_at, summary, alerts[]}` (chaque alerte : CVE, niveau, priorité, CVSS, EPSS, exploitation, actifs, règle, raisons, lien) ; en-tête `X-Veille-Signature: sha256=<hmac hex du corps>` — à brancher sur un SIEM/SOAR (Splunk HEC via proxy, Sentinel Logic App, TheHive, n8n…) |
+| Webhook | URL + secret HMAC facultatif | `POST` JSON `{type: "cve.alert" | "cve.digest" | "cve.reminder", sent_at, summary, alerts[]}` (chaque alerte : CVE, niveau, priorité, CVSS, EPSS, exploitation, actifs, règle, raisons, lien) ; en-tête `X-Veille-Signature: sha256=<hmac hex du corps>` — à brancher sur un SIEM/SOAR (Splunk HEC via proxy, Sentinel Logic App, TheHive, n8n…) |
 | Slack | URL de webhook entrant | Message Block Kit |
 | Microsoft Teams | URL d'un flux *Workflows* « Publier dans un canal lorsqu'une demande webhook est reçue » | Adaptive Card |
 | E-mail | Destinataires ; serveur via `SMTP_*` | Texte + HTML ; authentification refusée sans TLS |
@@ -332,7 +334,7 @@ L'URL d'un webhook Slack/Teams valant secret, l'interface n'en affiche que l'hô
 | PUT | `/api/soc/follow` | Suivi d'une alerte `{id, action}` : `assign` avec `{owner, due}`, `accept` avec `{reason, by, until}`, `ticket` avec `{ref}`, ou `resume` |
 | PUT | `/api/soc/ticket-tool` | Outil de tickets `{tool, url, fill}`, `tool` valant `glpi`, `jira`, `servicenow` ou `other` |
 | GET | `/api/soc/summary` | Alertes SOC par priorité, trois plus urgentes, derniers envois |
-| PUT | `/api/soc/watch` | Notifications SOC `{enabled, level: "P1" ou "P2", channel_ids[]}` |
+| PUT | `/api/soc/watch` | Notifications SOC `{enabled, remind, level: "P1" ou "P2", channel_ids[]}` |
 | GET | `/api/cves?…filtres&sort=&dir=&page=&page_size=` | Liste paginée (tri : priority, cvss, epss, detected, published, sla, id, vendor, status) |
 | GET | `/api/cves/export.csv?…` | Export CSV (UTF-8, `;`, protégé contre l'injection de formules) |
 | GET / PATCH | `/api/cves/:id` | Fiche complète / statut, assignation, ajustements, note |
