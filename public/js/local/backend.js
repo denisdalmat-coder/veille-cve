@@ -18,6 +18,7 @@ import {
   PC_PERIMETER, fixedVersion, highestVersion, identifySoftware, normalizeScan, nvdAnyVersion, nvdQueries, pcIndicators, pcMatch,
 } from '/shared/pc.js';
 import { NEWS_URL, isNews, newest } from '/shared/news.js';
+import { SOC_URL, cleanInfra, isSoc } from '/shared/soc.js';
 import { deliver } from './notify.js';
 
 const KEY = 'veille-cve:v1';
@@ -692,6 +693,29 @@ route('GET', '/api/news', async () => {
   }
   if (!isNews(newsCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
   return newsCache;
+});
+let fluxCache = null;
+let fluxAt = 0;
+/** Failles récentes à croiser avec l'infrastructure décrite ; celle-ci reste dans ce navigateur. */
+route('GET', '/api/soc', async () => {
+  fluxCache ??= globalThis.VEILLE_SOC ?? null;
+  if (Date.now() - fluxAt > 3600000) {
+    fluxAt = Date.now() - 3300000;
+    try {
+      const res = await fetch(SOC_URL, { signal: AbortSignal.timeout(15000) });
+      const d = res.ok ? await res.json() : null;
+      if (isSoc(d)) { if (!isSoc(fluxCache) || d.generated_at > fluxCache.generated_at) fluxCache = d; fluxAt = Date.now(); }
+    } catch { /* hors connexion : dernier relevé connu */ }
+  }
+  if (!isSoc(fluxCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
+  return { flux: fluxCache, infra: cleanInfra(db.settings.soc_infra) };
+});
+route('PUT', '/api/soc', ({ body }) => {
+  const infra = cleanInfra(body);
+  if (!infra) throw new HttpError(400, 'Description invalide');
+  db.settings.soc_infra = infra;
+  save();
+  return { infra };
 });
 route('GET', '/api/dashboard', ({ sp }) => dashboardFor(enriched(), db.assets, sp));
 route('GET', '/api/cves', ({ sp }) => listPage(enriched(), sp));

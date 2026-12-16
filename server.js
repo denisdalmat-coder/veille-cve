@@ -14,6 +14,7 @@ import { SOURCES, runSync, syncState } from './src/ingest/sync.js';
 import { isEmpty, seedDemo } from './src/seed.js';
 import { DEFAULT_SLA_DAYS } from './src/shared/scoring.js';
 import { NEWS_URL, isNews, newest } from './src/shared/news.js';
+import { SOC_URL, cleanInfra, isSoc } from './src/shared/soc.js';
 
 const db = openDb(config.dbPath);
 if (isEmpty(db)) {
@@ -107,6 +108,28 @@ route('GET', '/api/news', async () => {
   }
   if (!isNews(newsCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
   return newsCache;
+});
+let fluxCache = null;
+let fluxAt = 0;
+/** Failles récentes à croiser avec l'infrastructure décrite ; celle-ci reste dans la base du serveur. */
+route('GET', '/api/soc', async () => {
+  if (!fluxCache) { try { fluxCache = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'flux-soc.json'), 'utf8')); } catch { /* pas de relevé local */ } }
+  if (Date.now() - fluxAt > 3600000) {
+    fluxAt = Date.now() - 3300000;
+    try {
+      const res = await fetch(SOC_URL, { signal: AbortSignal.timeout(15000) });
+      const d = res.ok ? await res.json() : null;
+      if (isSoc(d)) { if (!isSoc(fluxCache) || d.generated_at > fluxCache.generated_at) fluxCache = d; fluxAt = Date.now(); }
+    } catch { /* hors connexion : dernier relevé connu */ }
+  }
+  if (!isSoc(fluxCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
+  return { flux: fluxCache, infra: cleanInfra(getSetting(db, 'soc_infra')) };
+});
+route('PUT', '/api/soc', async ({ req }) => {
+  const infra = cleanInfra(await readJson(req));
+  if (!infra) throw new HttpError(400, 'Description invalide');
+  setSetting(db, 'soc_infra', infra);
+  return { infra };
 });
 route('GET', '/api/dashboard', ({ url }) => dashboardFor(loadEnriched(db), loadAssets(db), url.searchParams));
 

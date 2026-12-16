@@ -5,6 +5,7 @@ import { ASSET_CSV_EXAMPLE } from '/shared/model.js';
 import { esc, hbars, hideTip, lineChart, stackedColumns, weatherIcon } from './charts.js';
 import { bindPc, loadPc, pcStrip } from './pc.js';
 import { bindNews, drawNews, loadNews } from './news.js';
+import { bindSoc, loadSoc } from './soc.js';
 
 /* =====================================================================
    État, utilitaires
@@ -133,7 +134,7 @@ function readHash() {
    Navigation
    ===================================================================== */
 function showView(view) {
-  state.view = ['dashboard', 'news', 'pc', 'list', 'alerts', 'sources', 'method'].includes(view) && (view !== 'pc' || globalThis.VEILLE_BACKEND) ? view : 'dashboard';
+  state.view = ['dashboard', 'news', 'soc', 'pc', 'list', 'alerts', 'sources', 'method'].includes(view) && (view !== 'pc' || globalThis.VEILLE_BACKEND) ? view : 'dashboard';
   $$('.view').forEach((v) => { v.hidden = v.id !== `view-${state.view}`; });
   $$('.nav a').forEach((a) => {
     if (a.dataset.view === state.view) a.setAttribute('aria-current', 'page');
@@ -144,6 +145,7 @@ function showView(view) {
   if (state.view === 'sources') loadSources();
   if (state.view === 'pc') loadPc();
   if (state.view === 'news') loadNews();
+  if (state.view === 'soc') loadSoc();
   if (state.view === 'dashboard' && state.dashboard) renderCharts(state.dashboard);
   writeHash();
 }
@@ -1256,6 +1258,7 @@ async function init() {
   $('#nav-pc').hidden = !globalThis.VEILLE_BACKEND;
   bindPc({ api, toast, openAsset, refreshAll: async () => { await loadMeta(); buildFilterControls(); syncFormFromState(); refresh(); } });
   bindNews({ api, toast, openDrawer, openReport: showReport, getAssets: () => state.meta.assets });
+  bindSoc({ api, toast, openReport: showReport, getAssets: () => state.meta.assets, isDemo: () => Boolean(state.meta.demo) });
   $('#drawer-backdrop').addEventListener('click', closeDetail);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').hidden && !$('dialog[open]')) closeDetail(); });
   window.addEventListener('hashchange', () => { applyHash(); refresh(); });

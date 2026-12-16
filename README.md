@@ -6,6 +6,7 @@ tableau de bord filtrable, fiche de traitement par CVE et moteur d'alertes multi
 
 - **Analyse de ce PC** : logiciels installés comparés à NVD, 15 indicateurs de protection de Windows, liste d'actions classée. Rien à installer.
 - **Actualité monde et France** : fil d'actualité, analyse par éditeur, tendances sur douze mois, alertes du CERT-FR, rapport imprimable.
+- **Analyse SOC** : vous décrivez votre infrastructure, l'application ne garde que les failles récentes qui la concernent et les classe en P1, P2, P3, avec action, délai et requête de chasse Splunk.
 - **Mises à jour automatiques** : nouvelles failles toutes les 2 h, analyse du PC chaque jour, clôture des failles corrigées.
 - **Trois façons de l'utiliser** : le lanceur Windows (avec analyse du PC), le fichier HTML seul, ou un serveur Node.js.
 - Zéro dépendance. Le serveur demande Node.js ≥ 22.15 (SQLite intégré `node:sqlite`, `fetch`, `node:test`). Testé avec Node 26.
@@ -111,6 +112,8 @@ Pipeline de synchronisation (`src/ingest/sync.js`) : **KEV → enrichissement NV
 | `public/js/local/` | Mode sans serveur : mêmes routes que l'API, données dans le navigateur |
 | `scripts/build-standalone.js` | Assemble le fichier HTML unique |
 | `src/shared/news.js`, `scripts/build-news.js` | Actualité : agrégation par éditeur, collecte des sources mondiales et françaises (`npm run news`, environ 5 minutes) |
+| `src/shared/soc.js`, `public/js/soc.js` | Analyse SOC : catalogue de technologies, comparaison des versions, notation, rédaction des alertes, formulaire |
+| `data/flux-soc.json` | Failles à croiser avec l'infrastructure, produites par la même collecte (`npm run news`) |
 | `.github/workflows/actualite.yml` | Collecte automatique deux fois par jour, publiée dans la branche `actualite` |
 | `data/actualite.json` | Relevé fourni avec l'application, utilisé tant qu'aucun plus récent n'est joignable |
 | `src/ingest/` | Connecteurs NVD, KEV, EPSS, rapprochement inventaire, client HTTP avec reprises |
@@ -190,6 +193,26 @@ Une faille publiée il y a plus de deux ans sans aucune version précisée est �
 | 3 | Protection LSA, redémarrage en attente, programmes à l'écoute du réseau |
 
 **Clôture automatique.** Quand un logiciel est mis à jour ou désinstallé, ses failles passent à « Corrigé ». Elles sont rouvertes si la version vulnérable revient. Si NVD n'a pas pu être interrogé, rien n'est clôturé.
+
+### 3.5 Analyse SOC
+
+La collecte retient les failles publiées depuis 30 jours et celles ajoutées au catalogue KEV depuis 90 jours, pour une cinquantaine de technologies courantes. Au-delà, elle garde les failles exploitées ou dont l'EPSS atteint 10 %. Pour chaque technologie, seules les 14 failles récentes les plus menaçantes sont gardées, en plus des failles exploitées : ce n'est pas un inventaire exhaustif.
+
+Score sur 100 = exploitation (40) + importance de l'actif (25) + exposition réseau (20) + protections manquantes (15).
+
+| Priorité | Score | Délai proposé |
+|---|---|---|
+| P1 | 80 et plus | 24 h si l'actif est accessible depuis Internet ou si un rançongiciel utilise la faille, sinon 48 h |
+| P2 | 60 à 79 | 7 jours |
+| P3 | 40 à 59 | 30 jours |
+
+- Une faille exploitée, sans compte, sur un actif accessible depuis Internet est toujours P1.
+- Une faille n'est écartée pour sa version que si vous avez indiqué une version précise et que l'éditeur publie des plages. Sinon elle reste affichée « à vérifier ».
+- Windows, Exchange, IIS, SharePoint et SQL Server se corrigent par numéro KB : l'application ne sait pas si le correctif est déjà installé. Utilisez « Marquer comme traitée ».
+- Les failles réglées par un même correctif sont regroupées sous la plus grave. Les mises à jour de Windows étant cumulatives, l'application propose la dernière connue.
+- Pour Ubuntu, l'avis de Canonical prime : une faille déclarée « non concerné » est écartée, et un correctif pas encore publié est signalé comme tel.
+- Les textes sont rédigés automatiquement à partir des fiches publiques. Les requêtes Splunk sont des modèles non testés sur votre environnement. La pondération est propre au projet.
+- **Votre description reste sur votre poste** (navigateur, ou base du serveur). L'application télécharge le même fichier public pour tout le monde et fait le tri localement.
 
 ---
 
@@ -276,6 +299,7 @@ L'URL d'un webhook Slack/Teams valant secret, l'interface n'en affiche que l'hô
 |---|---|---|
 | GET | `/api/dashboard?…filtres` | Météo, contributeurs, périmètres, KPIs, tendance 90 j, détections hebdo, éditeurs |
 | GET | `/api/news` | Actualité monde et France, par éditeur |
+| GET / PUT | `/api/soc` | Failles à analyser et infrastructure décrite / enregistrement de l'infrastructure |
 | GET | `/api/cves?…filtres&sort=&dir=&page=&page_size=` | Liste paginée (tri : priority, cvss, epss, detected, published, sla, id, vendor, status) |
 | GET | `/api/cves/export.csv?…` | Export CSV (UTF-8, `;`, protégé contre l'injection de formules) |
 | GET / PATCH | `/api/cves/:id` | Fiche complète / statut, assignation, ajustements, note |
@@ -307,6 +331,7 @@ Pour partir de votre propre inventaire : page *Réglages* → *Modèle CSV*, com
 - Fichier HTML : CSP n'autorisant que le script fourni (empreinte SHA-256). Les données et secrets de canaux y sont stockés **en clair** dans le navigateur : à réserver à un poste de confiance.
 - Lanceur Windows : écoute sur `localhost` uniquement ; l'en-tête `Host` est contrôlé et un en-tête propre à l'application est exigé, donc un autre site web ne peut ni lire le relevé ni lancer une analyse. Un autre programme du même PC le pourrait.
 - Données échappées à l'affichage ; liens externes en `rel="noopener noreferrer"` et limités à http/https.
+- Le fichier de sauvegarde contient la description de votre infrastructure : ne le partagez pas.
 - Secrets : SMTP uniquement par variables d'environnement ; URL de webhook et secret HMAC jamais renvoyés à l'interface.
 - Export CSV neutralisé contre l'injection de formules (`=`, `+`, `-`, `@`).
 

@@ -7,10 +7,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NVD_API } from '../src/shared/nvd-parse.js';
+import { SOC_DAYS, SOC_KEV_DAYS, SOC_URL, isSoc, msrcFixes, selectSoc, slimSoc, ubuntuFixes } from '../src/shared/soc.js';
 import { NEWS_WINDOW, buildNews, isNews, lastMonths, slimCertfr, slimCve } from '../src/shared/news.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.resolve(process.argv[2] ?? path.join(ROOT, 'data', 'actualite.json'));
+const outSoc = path.join(path.dirname(out), 'flux-soc.json'); // failles à croiser avec une infrastructure
 const CACHE = process.env.NEWS_CACHE; // dossier facultatif, pour relancer l'agrégation sans tout télécharger
 const CERTFR = 'https://www.cert.ssi.gouv.fr';
 const KEV = 'https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json';
@@ -19,10 +21,10 @@ const DAY = 86400000;
 const now = Date.now();
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-async function getJson(url, tries = 5) {
+async function getJson(url, tries = 5, wait = 120000) {
   for (let i = 1; ; i++) {
     try {
-      const res = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'veille-cve-actualite/1.0' }, signal: AbortSignal.timeout(120000) });
+      const res = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'veille-cve-actualite/1.0' }, signal: AbortSignal.timeout(wait) });
       if (res.ok) return await res.json();
       throw Object.assign(new Error(`HTTP ${res.status}`), { final: res.status === 404 || res.status === 400 });
     } catch (err) {
@@ -51,14 +53,21 @@ async function nvd(params, flags = '') {
 const at = (t) => new Date(t).toISOString().replace('Z', '+00:00');
 
 const src = {};
-src.cves = await step('cves', async () => {
+const raw = await step('cves-soc', async () => {
   const list = new Map();
+  const soc = new Map();
+  const socFrom = new Date(now - SOC_DAYS * DAY).toISOString().slice(0, 10);
   for (let index = 0; ; index += 2000) {
     const d = await nvd({ pubStartDate: at(now - 2 * NEWS_WINDOW * DAY - DAY), pubEndDate: at(now), resultsPerPage: '2000', startIndex: String(index) }, '&noRejected');
-    for (const v of d.vulnerabilities) { const c = slimCve(v); list.set(c.id, c); }
-    if (index + 2000 >= d.totalResults) return [...list.values()];
+    for (const v of d.vulnerabilities) {
+      const c = slimCve(v);
+      list.set(c.id, c);
+      if (c.published >= socFrom) { const s = slimSoc(v); if (s) soc.set(s.id, s); }
+    }
+    if (index + 2000 >= d.totalResults) return { cves: [...list.values()], soc: [...soc.values()] };
   }
 });
+src.cves = raw.cves;
 src.monthlyCves = await step('mois', async () => {
   const r = {};
   for (const m of lastMonths(now)) {
@@ -69,14 +78,17 @@ src.monthlyCves = await step('mois', async () => {
   return r;
 });
 src.kev = (await step('kev', () => getJson(KEV))).vulnerabilities;
-src.kevPublished = await step('kev-dates', async () => {
+const kevRecords = await step('kev-soc', async () => {
   const r = {};
+  const soc = [];
+  const recent = new Set(src.kev.filter((k) => k.dateAdded >= new Date(now - SOC_KEV_DAYS * DAY).toISOString().slice(0, 10)).map((k) => k.cveID));
   for (let index = 0; ; index += 2000) {
     const d = await nvd({ resultsPerPage: '2000', startIndex: String(index) }, '&hasKev');
-    for (const { cve } of d.vulnerabilities) r[cve.id] = cve.published.slice(0, 10);
-    if (index + 2000 >= d.totalResults) return r;
+    for (const v of d.vulnerabilities) { r[v.cve.id] = v.cve.published.slice(0, 10); if (recent.has(v.cve.id)) soc.push(slimSoc(v, true)); }
+    if (index + 2000 >= d.totalResults) return { dates: r, soc };
   }
 });
+src.kevPublished = kevRecords.dates;
 src.avisList = await step('avis-liste', () => getJson(`${CERTFR}/avis/json/`));
 src.alerteList = await step('alertes-liste', () => getJson(`${CERTFR}/alerte/json/`));
 src.certfr = await step('certfr', async () => {
@@ -107,4 +119,51 @@ const news = buildNews(src, now);
 // Une source vide signale une panne : mieux vaut garder le fichier de la veille
 if (!isNews(news) || news.world.n < 500 || !news.france.avis || src.kev.length < 1000) throw new Error('Collecte incomplète : le fichier précédent est conservé');
 fs.writeFileSync(out, JSON.stringify(news));
+
+// Failles à croiser avec une infrastructure, avec les correctifs publiés par Microsoft et Canonical
+async function buildSoc() {
+  const picked = selectSoc({ list: [...raw.soc, ...kevRecords.soc], kev: src.kev, epss: src.epss, certfr: src.certfr }, now);
+  const details = await step('soc-details', async () => {
+    const r = { epss: {}, kb: {}, ubuntu: {} };
+    for (let i = 0; i < picked.length; i += 80) {
+      const d = await getJson(`${EPSS}?${new URLSearchParams({ cve: picked.slice(i, i + 80).map((c) => c.id).join(','), limit: '100' })}`);
+      for (const e of d.data) r.epss[e.cve] = Math.round(Number(e.epss) * 10000) / 10000;
+    }
+    // Compléments facultatifs : sans eux, l'alerte renvoie vers l'éditeur
+    for (const m of new Set(picked.filter((c) => c.p.some(([v]) => v === 'Microsoft')).map((c) => c.published.slice(0, 7)))) {
+      const name = `${m.slice(0, 4)}-${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m.slice(5)) - 1]}`;
+      try { Object.assign(r.kb, msrcFixes(await getJson(`https://api.msrc.microsoft.com/cvrf/v3.0/cvrf/${name}`, 2))); } catch (err) { console.warn(`Correctifs Microsoft ${name} : ${err.message}`); }
+    }
+    // ubuntu.com met parfois une minute à préparer une fiche, puis la sert aussitôt : deux passages, quatre fiches à la fois, cinq minutes au plus
+    let todo = picked.filter((x) => ['ubuntu2204', 'ubuntu2404', 'nginx', 'httpd', 'postgresql'].some((k) => x.t[k])).map((c) => c.id);
+    const limit = Date.now() + 300000;
+    for (let pass = 0; pass < 2 && todo.length; pass++) {
+      const queue = todo;
+      todo = [];
+      await Promise.all(Array.from({ length: 4 }, async () => {
+        for (let id = queue.shift(); id; id = queue.shift()) {
+          if (Date.now() > limit) { todo.push(id); continue; }
+          try { const u = ubuntuFixes(await getJson(`https://ubuntu.com/security/cves/${id}.json`, 1, 70000)); if (Object.keys(u).length) r.ubuntu[id] = u; } catch (err) { if (!/HTTP 404/.test(err.message)) todo.push(id); }
+        }
+      }));
+    }
+    if (todo.length) console.warn(`Ubuntu : ${todo.length} fiches non lues (${todo.slice(0, 5).join(', ')})`);
+    return r;
+  });
+  const soc = {
+    schema: 1, generated_at: new Date(now).toISOString(), days: SOC_DAYS, kev_days: SOC_KEV_DAYS, scanned: news.world.n,
+    cves: picked.map((c) => ({ ...c, epss: details.epss[c.id] ?? c.epss, ...(details.kb[c.id] ? { kb: details.kb[c.id] } : {}), ...(details.ubuntu[c.id] ? { ubuntu: details.ubuntu[c.id] } : {}) })),
+  };
+  if (!isSoc(soc) || soc.cves.length < 100) throw new Error('Flux SOC incomplet : le fichier précédent est conservé');
+  return { soc, details };
+}
+try {
+  const { soc, details } = await buildSoc();
+  fs.writeFileSync(outSoc, JSON.stringify(soc));
+  console.log(`${path.basename(outSoc)} : ${Math.round(fs.statSync(outSoc).size / 1024)} Ko, ${soc.cves.length} failles, ${Object.keys(details.kb).length} correctifs Microsoft, ${Object.keys(details.ubuntu).length} Ubuntu`);
+} catch (err) {
+  // L'actualité reste publiée ; le flux précédent est repris s'il existe
+  console.warn(`Flux SOC : ${err.message}`);
+  if (!fs.existsSync(outSoc)) { const old = await getJson(SOC_URL, 2).catch(() => null); if (isSoc(old)) fs.writeFileSync(outSoc, JSON.stringify(old)); }
+}
 console.log(`${path.basename(out)} : ${Math.round(fs.statSync(out).size / 1024)} Ko, ${news.world.n} CVE, ${news.france.avis} avis CERT-FR, ${news.vendors.length} éditeurs, ${news.feed.length} actualités`);

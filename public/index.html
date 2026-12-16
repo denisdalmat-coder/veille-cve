@@ -18,6 +18,7 @@
     <nav class="nav" aria-label="Sections">
       <a href="#v=dashboard" data-view="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Accueil</span></a>
       <a href="#v=news" data-view="news"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9s.5-6 3.5-9"/></svg><span>Actualité</span></a>
+      <a href="#v=soc" data-view="soc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.6-8 9-4.800-1.400-8-4.500-8-9V6z"/><path d="M12 8v5M12 16v.01"/></svg><span>Analyse SOC</span></a>
       <a href="#v=pc" data-view="pc" id="nav-pc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg><span>Mon PC</span></a>
       <a href="#v=list" data-view="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Vulnérabilités</span></a>
       <a href="#v=alerts" data-view="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span>Alertes</span><span class="count" id="nav-pending" hidden></span></a>
@@ -106,6 +107,21 @@
         <div class="actions"><button class="btn" type="button" id="btn-news-report">Rapport d'actualité</button></div>
       </div>
       <div id="news-body" class="pc-body"></div>
+    </section>
+
+    <section class="view" id="view-soc" aria-label="Analyse SOC" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Analyse SOC de mon infrastructure</h1>
+          <p class="muted" id="soc-sub"></p>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" id="soc-edit" hidden>Modifier mon infrastructure</button>
+          <button class="btn" type="button" id="soc-copy" hidden>Copier les alertes</button>
+          <button class="btn" type="button" id="soc-report" hidden>Rapport SOC</button>
+        </div>
+      </div>
+      <div id="soc-body" class="pc-body"></div>
     </section>
 
     <section class="view" id="view-pc" aria-label="Mon PC" hidden>
@@ -375,7 +391,21 @@
       <p>L'analyse lit, sans rien modifier, la liste des logiciels installés et les réglages de protection de Windows. Chaque logiciel reconnu est comparé, avec sa version, aux failles publiées par NVD. Les logiciels non reconnus sont listés à part : leur absence de faille n'est <strong>pas</strong> démontrée. Les failles de plus de deux ans sans aucune version précisée sont écartées et comptées à part.</p>
       <p>Le <strong>score de protection</strong> est la moyenne pondérée des réglages vérifiables : conforme = 1, à améliorer = 0,5, à corriger = 0. Il ne tient pas compte des failles logicielles, présentées séparément. Les CVE d'un logiciel mis à jour ou désinstallé passent automatiquement à « Corrigé ».</p>
 
-      <h2>5. Sources et fréquences</h2>
+      <h2>5. Analyse SOC</h2>
+      <p>Les failles publiées depuis 30 jours et celles signalées comme exploitées depuis 90 jours sont croisées avec l'infrastructure que vous décrivez. Cette description reste sur votre poste. Le score est la somme de quatre critères :</p>
+      <table class="data-table">
+        <thead><tr><th>Critère</th><th>Points</th><th>Calcul</th></tr></thead>
+        <tbody>
+          <tr><td>Exploitation</td><td>40</td><td>36 à 40 si des attaques sont constatées (CISA KEV) ; sinon 8 à 30 selon EPSS et l'existence d'un code d'attaque public. Réduit de 20 % s'il faut déjà un accès à la machine, de 10 % s'il faut un compte administrateur.</td></tr>
+          <tr><td>Importance de l'actif</td><td>25</td><td>Critique 25, important 20, standard 14, pondéré par le CVSS.</td></tr>
+          <tr><td>Exposition réseau</td><td>20</td><td>Internet 20, interne 10, isolé 4 ; moins si un compte ou une action d'un utilisateur est nécessaire.</td></tr>
+          <tr><td>Protections manquantes</td><td>15</td><td>15 sans protection ; baisse avec le WAF, l'EDR, la segmentation et l'administration filtrée, quand ils s'appliquent au produit.</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Priorités :</strong> P1 à partir de 80 (24 à 48 h), P2 à partir de 60 (7 jours), P3 à partir de 40 (30 jours). Une faille exploitée, sans compte et sur un actif accessible depuis Internet est toujours P1. Cette pondération est propre à l'application : ce n'est pas une formule officielle de Splunk.</p>
+      <p>Une faille est écartée pour sa version seulement si vous avez indiqué une version et que l'éditeur publie des plages précises. Pour Windows et les autres produits Microsoft corrigés par numéro KB, l'application ne sait pas si le correctif est déjà installé.</p>
+
+      <h2>6. Sources et fréquences</h2>
       <table class="data-table">
         <thead><tr><th>Source</th><th>Apport</th><th>Fréquence recommandée</th></tr></thead>
         <tbody>
