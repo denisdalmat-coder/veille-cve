@@ -101,9 +101,26 @@ const sortedAssets = () => [...db.assets].sort((a, b) => a.perimeter.localeCompa
 /* Jeu de démonstration (mêmes règles de datation que src/seed.js)      */
 /* ------------------------------------------------------------------ */
 
-async function seed() {
+/** Règles d'alerte et canaux proposés au départ ; seul le journal local est actif. */
+function installDefaults() {
   const data = globalThis.VEILLE_DATASET;
-  db = emptyDb();
+  if (!data || db.channels.length || db.rules.length) return;
+  const ids = {};
+  for (const ch of data.channels) {
+    ids[ch.key] = nextId('channel');
+    db.channels.push({ id: ids[ch.key], name: ch.name, type: ch.type, enabled: ch.enabled, config: ch.config ?? {}, created_at: nowIso() });
+  }
+  for (const r of data.rules) {
+    db.rules.push({ id: nextId('rule'), name: r.name, enabled: true, match: r.match, conditions: r.conditions, mode: r.mode, channel_ids: r.channels.map((k) => ids[k]).filter(Boolean), created_at: nowIso(), updated_at: nowIso() });
+  }
+}
+
+/** Rien n'est encore renseigné : l'accueil propose par où commencer, et il n'y a aucune faille à chercher. */
+const isBlank = () => !db.settings.demo && !db.pc?.scan && !db.assets.length && !db.settings.watch_keywords.length && !Object.keys(db.tracking).length;
+
+async function seed(base = emptyDb()) {
+  const data = globalThis.VEILLE_DATASET;
+  db = base;
   if (!data) { save(); return; }
   const now = Date.now();
   const at = (daysAgo, hour, minute) => {
@@ -149,14 +166,7 @@ async function seed() {
     if (t.assignee) tr.assignee = t.assignee;
     for (const n of t.notes ?? []) logActivity(c.id, 'note', n.author, n.body, at(n.d, 14, 20));
   }
-  const ids = {};
-  for (const ch of data.channels) {
-    ids[ch.key] = nextId('channel');
-    db.channels.push({ id: ids[ch.key], name: ch.name, type: ch.type, enabled: ch.enabled, config: ch.config ?? {}, created_at: nowIso() });
-  }
-  for (const r of data.rules) {
-    db.rules.push({ id: nextId('rule'), name: r.name, enabled: true, match: r.match, conditions: r.conditions, mode: r.mode, channel_ids: r.channels.map((k) => ids[k]).filter(Boolean), created_at: nowIso(), updated_at: nowIso() });
-  }
+  installDefaults();
   db.settings.watch_keywords = data.settings?.watch_keywords ?? [];
   db.settings.demo = true;
   await evaluateRules({ quiet: true });
@@ -185,6 +195,7 @@ function clearDemo() {
   db.activity = db.activity.filter((a) => !gone.has(a.cve_id));
   db.events = db.events.filter((e) => !gone.has(e.cve_id));
   if (sameWords) db.settings.watch_keywords = [];
+  db.runs = []; // la première vraie recherche couvre toute sa période
   db.settings.demo = false;
 }
 
@@ -688,9 +699,19 @@ route('GET', '/api/meta', () => {
   const last = {};
   for (const r of db.runs) if (r.status === 'success') last[r.source] = r.finished_at;
   return buildMeta(enriched(), sortedAssets(), {
-    mode: 'local', auto_sync: db.settings.auto_sync, sync_running: Boolean(running), sla_days: db.settings.sla_days, demo: db.settings.demo, sources: Object.entries(last).map(([source, last_success]) => ({ source, last_success })),
+    mode: 'local', auto_sync: db.settings.auto_sync, sync_running: Boolean(running), sla_days: db.settings.sla_days, demo: db.settings.demo, blank: isBlank(), sources: Object.entries(last).map(([source, last_success]) => ({ source, last_success })),
   });
 });
+// Démonstration : chargée à la demande, seulement dans une application vide, et retirée sans toucher au reste
+route('POST', '/api/demo', async () => {
+  idle();
+  if (!isBlank()) throw new HttpError(409, 'La démonstration ne se charge que dans une application vide');
+  if (db.channels.some((c) => c.enabled && c.type !== 'log')) throw new HttpError(409, "Désactivez d'abord vos canaux d'alerte : ils recevraient les fausses alertes de la démonstration");
+  const { rules, channels, settings, seq } = db;
+  await seed({ ...emptyDb(), rules, channels, settings, seq });
+  return { demo: true };
+});
+route('DELETE', '/api/demo', () => { clearDemo(); save(); return { demo: false }; });
 let newsCache = null;
 let newsAt = 0;
 /** Actualité mondiale et française : relevé quotidien publié avec le projet, à défaut celui fourni avec l'application. */
@@ -845,7 +866,11 @@ route('PUT', '/api/pc', async ({ body }) => {
   }
   return pcState();
 });
-route('POST', '/api/assets/import', ({ body }) => changeInfra(() => importAssets(body)));
+route('POST', '/api/assets/import', async ({ body }) => {
+  const r = await changeInfra(() => importAssets(body));
+  if (db.settings.auto_sync) syncSoon();
+  return r;
+});
 
 route('GET', '/api/rules', () => db.rules);
 const saveRule = ({ params, body }) => {
@@ -952,13 +977,14 @@ async function start() {
       db = JSON.parse(raw);
       if (db.version !== 1) throw new Error('version');
     } catch {
-      localStorage.setItem(`${KEY}:illisible`, raw); // copie conservée avant de repartir de la démo
+      localStorage.setItem(`${KEY}:illisible`, raw); // copie conservée avant de repartir d'une application vide
       db = null;
     }
   }
   if (!db) {
-    await seed();
-    if (await agent('status')) { clearDemo(); save(); } // lancé pour ce PC : pas de données fictives
+    db = emptyDb();
+    installDefaults();
+    save();
   }
   if (db.settings.defaults !== 2) Object.assign(db.settings, { auto_sync: true, defaults: 2 }); // mise à jour automatique activée par défaut
   await migrateInfra();
@@ -971,7 +997,7 @@ async function start() {
   });
   const tick = async () => {
     if (leader && db.settings.auto_sync && Date.now() - watchedAt > 30 * 60000) await checkSoc().catch((e) => console.warn('[soc]', e));
-    if (!leader || running || pcRun) return;
+    if (!leader || running || pcRun || isBlank()) return;
     const last = Math.max(0, ...db.runs.filter((r) => r.source !== 'epss').map((r) => Date.parse(r.started_at)));
     if (db.settings.auto_sync && Date.now() - last > 2 * 3600000) { await runSync(Object.keys(SOURCES)); return; }
     if (db.pc?.auto && Date.now() - Date.parse(db.pc.scan?.scanned_at ?? 0) > 24 * 3600000 && await agent('status') && !running && !pcRun) await runPc();

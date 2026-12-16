@@ -21,7 +21,8 @@ registerHooks({
   resolve: (spec, ctx, next) => next(spec.startsWith('/shared/') ? new URL(`../src${spec}`, import.meta.url).href : spec, ctx),
 });
 await import('../public/js/local/backend.js');
-await globalThis.VEILLE_BACKEND.request('/api/meta');
+await globalThis.VEILLE_BACKEND.request('/api/demo', { method: 'POST' });
+await globalThis.VEILLE_BACKEND.request('/api/settings', { method: 'PUT', body: { auto_sync: false } });
 globalThis.setInterval = realInterval;
 globalThis.setTimeout = realTimeout;
 const local = (path, method = 'GET', body = undefined) => globalThis.VEILLE_BACKEND.request(path, { method, body });

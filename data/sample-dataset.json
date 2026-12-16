@@ -31,7 +31,7 @@
     { "id": "navigateurs", "name": "Google Chrome (postes)", "vendor": "Google", "product": "Chrome", "version": "stable (auto)", "cpe": null, "perimeter": "Postes de travail", "exposure": "internal", "criticality": 2, "owner": "Équipe Poste de travail" }
   ],
   "channels": [
-    { "key": "log", "name": "Journal local (démo)", "type": "log", "enabled": true, "config": {} },
+    { "key": "log", "name": "Journal local", "type": "log", "enabled": true, "config": {} },
     { "key": "siem", "name": "SIEM – webhook SOC", "type": "webhook", "enabled": false, "config": { "url": "https://siem.exemple.invalid/api/hooks/cve", "secret": "a-remplacer" } },
     { "key": "slack", "name": "Slack #soc-alertes", "type": "slack", "enabled": false, "config": { "url": "https://hooks.slack.com/services/REMPLACER/PAR/VOTRE-URL" } },
     { "key": "teams", "name": "Teams – canal Sécurité", "type": "teams", "enabled": false, "config": { "url": "https://exemple.invalid/workflows/teams-webhook" } },

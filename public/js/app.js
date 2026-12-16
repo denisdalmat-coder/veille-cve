@@ -426,7 +426,7 @@ function renderTable(list) {
   const filtered = !$('#reset-filters').hidden;
   $('#table-summary').textContent = `${list.total} vulnérabilité${list.total > 1 ? 's' : ''}${filtered ? ' pour ces filtres' : ' suivies'}, par ${SORT_LABEL[state.sort] ?? state.sort}${state.sort === 'priority' ? ', les ouvertes d\'abord' : ''}`;
   if (!list.items.length) {
-    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${$('#reset-filters').hidden ? "Aucune vulnérabilité suivie pour l'instant." : 'Aucune vulnérabilité ne correspond à ces filtres.'}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${$('#reset-filters').hidden ? `Aucune vulnérabilité suivie pour l'instant.${state.meta.blank ? ' <a href="#v=soc">Décrire mon infrastructure</a>' : ''}` : 'Aucune vulnérabilité ne correspond à ces filtres.'}</td></tr>`;
   } else {
     tbody.innerHTML = list.items.map((i) => `
       <tr data-id="${esc(i.id)}" tabindex="0" class="${i.open ? '' : 'resolved'}">
@@ -1197,14 +1197,17 @@ function bindSources() {
 async function loadMeta() {
   state.meta = await api('/api/meta');
   $('#demo-banner').hidden = !state.meta.demo;
+  const wasBlank = $('#view-dashboard').classList.contains('blank');
+  $('#view-dashboard').classList.toggle('blank', state.meta.blank);
+  $('#welcome').hidden = !state.meta.blank;
   const last = state.meta.sources.map((s) => s.last_success).filter(Boolean).sort().pop();
   const busy = state.meta.sync_running;
   $('#freshness').className = `freshness${busy ? ' busy' : last ? ' live' : ''}`;
-  $('#freshness').textContent = busy ? 'Recherche de nouvelles failles…' : last ? `À jour ${relTime(last)}${state.meta.auto_sync ? ', automatique' : ', manuel'}` : state.meta.auto_sync ? 'Première mise à jour à venir' : 'Jamais mis à jour';
+  $('#freshness').textContent = busy ? 'Recherche de nouvelles failles…' : state.meta.blank ? 'En attente de vos équipements' : last ? `À jour ${relTime(last)}${state.meta.auto_sync ? ', automatique' : ', manuel'}` : state.meta.auto_sync ? 'Première mise à jour à venir' : 'Jamais mis à jour';
   $$('[data-pc-only]').forEach((el) => { el.hidden = !globalThis.VEILLE_BACKEND; });
   const changed = state.lastSync !== undefined && state.lastSync !== last;
   state.lastSync = last;
-  if (changed) return true;
+  if (changed || (wasBlank && !state.meta.blank)) return true;
   api('/api/alerts?limit=1').then((a) => updatePendingBadge(a.pending_digest)).catch(() => {});
   return false;
 }
@@ -1275,6 +1278,14 @@ async function init() {
     api, toast, openReport: showReport, showView, refreshAll,
     onUrgent: (n) => { if (n === state.socUrgent) return; state.socUrgent = n; if (state.dashboard) renderWeather(state.dashboard.weather); },
   });
+  $('#welcome-icon').innerHTML = weatherIcon('unknown');
+  const demo = async (e, method, done) => {
+    e.target.disabled = true;
+    try { await api('/api/demo', { method }); state.filters = structuredClone(DEFAULT_FILTERS); await refreshAll(); showView('dashboard'); toast(done); } catch (err) { toast(err.message); }
+    e.target.disabled = false;
+  };
+  $('#btn-demo-start').addEventListener('click', (e) => demo(e, 'POST', 'Démonstration ouverte.'));
+  $('#btn-demo-quit').addEventListener('click', (e) => demo(e, 'DELETE', 'Démonstration fermée.'));
   $('#drawer-backdrop').addEventListener('click', closeDetail);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').hidden && !$('dialog[open]')) closeDetail(); });
   window.addEventListener('hashchange', () => { applyHash(); refresh(); });

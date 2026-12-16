@@ -11,7 +11,7 @@ import {
   digestTick, evaluateRules, listAlertEvents, listChannels, listRules, publicChannel, saveChannel, saveRule, sendDigest, sendTo, testChannel,
 } from './src/alerts/engine.js';
 import { SOURCES, runSync, syncState } from './src/ingest/sync.js';
-import { clearDemo, fictionalIds, isEmpty, seedDemo } from './src/seed.js';
+import { clearDemo, fictionalIds, initDb, isBlank, seedDemo } from './src/seed.js';
 import { DEFAULT_SLA_DAYS } from './src/shared/scoring.js';
 import { NEWS_URL, isNews, newest } from './src/shared/news.js';
 import { SOC_URL, cleanInfra, isSoc } from './src/shared/soc.js';
@@ -19,12 +19,7 @@ import { applyRows, infraOf, legacyRows, rowsOf } from './src/shared/infra.js';
 import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from './src/shared/soc-watch.js';
 
 const db = openDb(config.dbPath);
-if (isEmpty(db)) {
-  const r = await seedDemo(db, { quiet: true });
-  console.log(`[seed] jeu de démonstration chargé : ${r.cves} CVE, ${r.assets} actifs, ${r.rules} règles, ${r.channels} canaux`);
-} else {
-  refreshPriorities(db);
-}
+if (!initDb(db)) refreshPriorities(db);
 
 /* ------------------------------------------------------------------ */
 /* Utilitaires HTTP                                                     */
@@ -95,7 +90,17 @@ const routes = [];
 const route = (method, pattern, handler) => routes.push({ method, re: new RegExp(`^${pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`), handler });
 
 route('GET', '/api/health', () => ({ status: 'ok', time: new Date().toISOString() }));
-route('GET', '/api/meta', () => ({ ...meta(db), auto_sync: config.autoSync, sync_running: syncState().running }));
+route('GET', '/api/meta', () => ({ ...meta(db), blank: isBlank(db), auto_sync: config.autoSync, sync_running: syncState().running }));
+
+// Démonstration : chargée à la demande, seulement dans une base vide, et retirée sans toucher au reste
+let seeding = false;
+route('POST', '/api/demo', async () => {
+  if (seeding || !isBlank(db)) throw new HttpError(409, 'La démonstration ne se charge que dans une application vide');
+  if (listChannels(db).some((c) => c.enabled && c.type !== 'log')) throw new HttpError(409, "Désactivez d'abord vos canaux d'alerte : ils recevraient les fausses alertes de la démonstration");
+  seeding = true;
+  try { return await seedDemo(db, { quiet: true }); } finally { seeding = false; }
+});
+route('DELETE', '/api/demo', () => { clearDemo(db); refreshPriorities(db); return { demo: false }; });
 // La météo et les indicateurs décrivent tout le cycle de vie : le filtre de statut ne s'applique qu'à la liste.
 let newsCache = null;
 let newsAt = 0;
@@ -238,6 +243,7 @@ route('POST', '/api/assets/import', async ({ req }) => {
   const body = await readJson(req);
   const r = await changeInfra(() => importAssets(db, body));
   refreshPriorities(db);
+  if (config.autoSync) syncSoon();
   return r;
 });
 
@@ -350,7 +356,7 @@ server.listen(config.port, config.host, () => {
 // Planificateur : digest quotidien + synchronisation périodique optionnelle
 setInterval(() => digestTick(db, config.digestHour).catch((e) => console.error('[digest]', e)), 60_000).unref();
 if (config.autoSync) {
-  const tick = () => runSync(db).catch((e) => console.error('[sync]', e));
+  const tick = () => !isBlank(db) && runSync(db).catch((e) => console.error('[sync]', e));
   setTimeout(tick, 5_000).unref();
   setInterval(tick, config.syncIntervalMin * 60_000).unref();
   const watch = () => checkSoc().catch((e) => console.error('[soc]', e));

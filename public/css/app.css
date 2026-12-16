@@ -259,6 +259,7 @@ fieldset > legend { font-size: 14px; color: var(--text-2); padding: 0; margin-bo
 .sky.moderate { background: linear-gradient(#bfd3dc, #f3e9c9); }
 .sky.alert { --ink: #fff; background: linear-gradient(#33454f, #7a4a30); }
 .sky.storm { --ink: #fff; background: linear-gradient(#16232d, #57203a); }
+.sky.unknown { background: linear-gradient(#c3d5df, #eaf1f5); min-height: 0; padding-bottom: 34px; }
 .sky .weather-icon { --text-2: #f5fafc; --surface: transparent; position: absolute; right: 18px; top: 8px; width: 190px; height: 190px; }
 .sky.calm .weather-icon { --w-calm: #f2a900; }
 .sky.moderate .weather-icon { --w-moderate: #f2a900; }
@@ -291,6 +292,19 @@ fieldset > legend { font-size: 14px; color: var(--text-2); padding: 0; margin-bo
 .contributors .c-share { font-variant-numeric: tabular-nums; color: var(--text-2); }
 .meter { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--series-1) 18%, var(--surface)); overflow: hidden; }
 .meter > span { display: block; height: 100%; border-radius: 2px; background: var(--series-1); }
+
+/* Premier démarrage : rien n'est renseigné, donc pas d'indice à montrer */
+.view.blank > :not(.welcome) { display: none; }
+.welcome { display: flex; flex-direction: column; gap: 20px; }
+.welcome[hidden] { display: none; }
+.welcome .sky { padding-right: 230px; }
+.welcome .sky h1 { font-size: 46px; line-height: 1.05; text-wrap: balance; }
+.welcome .sky p { font-size: 17px; max-width: 62ch; margin: 14px 0 0; }
+.welcome-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px; }
+.welcome-choices .card { display: flex; flex-direction: column; align-items: flex-start; padding: 24px 26px; }
+.welcome-choices h2 { font-size: 25px; }
+.welcome-choices p { max-width: 60ch; margin: 8px 0 20px; }
+.welcome-choices .btn { margin-top: auto; }
 
 /* Une seule bande de chiffres : chacun ouvre la liste correspondante */
 .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
@@ -662,6 +676,12 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
   .sky .weather-icon { width: 120px; height: 120px; right: 8px; }
   .sky h2 { font-size: 36px; padding-right: 100px; }
   .sky-index span { margin-left: 0; width: 100%; }
+  .welcome .sky { padding-right: 20px; }
+  .welcome .sky h1 { font-size: 34px; padding-right: 100px; }
+  .welcome .sky p { font-size: 16px; }
+  .welcome-choices .card { padding: 18px; }
+  .welcome-choices h2 { font-size: 22px; }
+  .welcome .btn { width: 100%; }
   .scale-labels { font-size: 12.5px; }
   .contributors li button { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 11px 2px; }
   .contributors .c-title { grid-column: 1 / -1; grid-row: 2; }

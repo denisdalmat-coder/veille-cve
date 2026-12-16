@@ -230,6 +230,8 @@ const CLOUD = 'M18 50h29a10 10 0 0 0 1.5-19.9A14 14 0 0 0 21.5 27 11.5 11.5 0 0 
 export function weatherIcon(level) {
   const c = `var(--w-${level})`;
   switch (level) {
+    case 'unknown':
+      return `<svg class="weather-icon" viewBox="0 0 64 64" aria-hidden="true"><path d="${CLOUD}" fill="var(--text-2)"/></svg>`;
     case 'storm':
       return `<svg class="weather-icon" viewBox="0 0 64 64" aria-hidden="true">
         <path d="${CLOUD}" fill="var(--text-2)" opacity=".9"/>

@@ -10,7 +10,7 @@ tableau de bord filtrable, fiche de traitement par CVE et moteur d'alertes multi
 - **Mises à jour automatiques** : nouvelles failles toutes les 2 h, analyse du PC chaque jour, clôture des failles corrigées.
 - **Trois façons de l'utiliser** : le lanceur Windows (avec analyse du PC), le fichier HTML seul, ou un serveur Node.js.
 - Zéro dépendance. Le serveur demande Node.js ≥ 22.15 (SQLite intégré `node:sqlite`, `fetch`, `node:test`). Testé avec Node 26.
-- Jeu de démonstration réaliste chargé au premier lancement : 49 CVE publiques réelles, 25 actifs, 5 règles, 5 canaux.
+- **Démarrage sans données fictives** : l'accueil propose de décrire votre infrastructure, d'analyser votre PC ou d'ouvrir une démonstration (49 CVE publiques réelles, 25 actifs fictifs).
 
 ---
 
@@ -48,8 +48,8 @@ Le KEV est lu sur le miroir GitHub officiel de la CISA, car cisa.gov refuse les 
 ### 1.3 Avec le serveur Node.js
 
 ```bash
-npm start            # http://127.0.0.1:8080 (base data/veille.db créée et peuplée au 1er lancement)
-npm test             # 79 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
+npm start            # http://127.0.0.1:8080 (base data/veille.db créée au 1er lancement, sans données fictives)
+npm test             # 81 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
 npm run build        # régénère Veille-CVE.html et docs/index.html après une modification
 npm run seed         # réinitialise la base avec le jeu de démonstration
 npm run sync         # synchronise KEV + NVD + EPSS (ou : npm run sync -- kev epss)
@@ -216,7 +216,7 @@ Score sur 100 = exploitation (40) + importance de l'actif (25) + exposition rés
 - Les textes sont rédigés automatiquement à partir des fiches publiques. Les requêtes Splunk sont des modèles non testés sur votre environnement. La pondération est propre au projet.
 - **Une seule liste** : l'analyse lit l'inventaire. On le remplit depuis la page *Analyse SOC* (technologies à cocher, une ligne par machine) ou par un fichier CSV. Une description faite avant la version 1.6 rejoint l'inventaire au premier lancement. Les logiciels de *Mon PC* restent à part, avec leur propre analyse.
 - **Plusieurs machines du même produit** : chacune est comparée avec sa version, seules celles qui sont touchées sont citées, et la plus exposée fixe le score.
-- **Démonstration** : enregistrer vos équipements retire ceux de la démonstration et les failles qui leur étaient liées, sauf les failles importées que vous avez prises en charge.
+- **Démonstration** : la quitter, ou enregistrer vos équipements, retire ceux de la démonstration et les failles qui leur étaient liées, sauf les failles importées que vous avez prises en charge.
 - **À l'accueil**, un équipement ajouté depuis la page fait apparaître les failles du catalogue KEV ajoutées depuis 30 jours. Pour y suivre toutes les failles d'une version, ajoutez son CPE par CSV. Retirer un équipement ne clôt pas les failles déjà suivies.
 - **Notifications** (page *Alertes*, désactivées par défaut) : une nouvelle alerte P1, ou P1 et P2, est envoyée une fois aux canaux choisis, puis de nouveau si sa priorité monte. Contrôle toutes les 30 minutes : avec le serveur en continu (sauf `AUTO_SYNC=0`), sans serveur tant que l'application est ouverte. Ce qui apparaît quand vous décrivez ou modifiez l'infrastructure n'est pas envoyé. Si tous les envois échouent, un nouvel essai a lieu au contrôle suivant. Le message contient le nom des équipements concernés, leur produit et leur version.
 - **Votre description reste sur votre poste** (navigateur, ou base du serveur), hormis les équipements cités dans les notifications que vous activez. L'application télécharge le même fichier public pour tout le monde et fait le tri localement.
@@ -319,17 +319,22 @@ L'URL d'un webhook Slack/Teams valant secret, l'interface n'en affiche que l'hô
 | GET/POST/PUT/DELETE | `/api/rules[/:id]`, `/api/channels[/:id]` | Règles et canaux ; `POST /api/channels/:id/test` |
 | GET / POST | `/api/alerts`, `/api/alerts/evaluate`, `/api/alerts/digest` | Historique, évaluation, envoi du digest |
 | GET / POST | `/api/sources`, `/api/sync` | État des sources, synchronisation à la demande |
+| POST / DELETE | `/api/demo` | Ouvrir la démonstration (application vide uniquement) / la quitter |
 | PUT | `/api/settings` | Mots-clés surveillés, délais SLA |
 
 Filtres : `q`, `tier`, `status`, `ssvc`, `exploited=yes|no`, `exposure`, `vendor`, `product`, `asset`, `perimeter`, `cvss_min`, `cvss_max`, `epss_min`, `published_from/to`, `detected_from/to`, `detected_within` (jours), `overdue=yes`. Dans l'interface, les filtres s'appliquent à la page *Vulnérabilités* ; l'accueil ne se filtre que par périmètre. L'URL reprend ces paramètres : une vue filtrée se partage par simple lien.
 
 ---
 
-## 8. Jeu de démonstration
+## 8. Premier démarrage et démonstration
 
-Les CVE sont **réelles et publiques** (NetScaler CVE-2025-7775, React2Shell, WSUS, Redis « RediShell », Ivanti Connect Secure, regreSSHion, ESXi, Terrapin…) avec leurs vecteurs CVSS (vérifiés par les tests). Les résumés, les scores EPSS et les dates de détection sont **illustratifs** ; l'inventaire, les statuts, les équipes et les notes sont **fictifs**. Le bandeau « Mode démonstration » le rappelle. Une synchronisation remplace scores, EPSS et statut KEV par les valeurs officielles.
+Au premier lancement, l'application ne contient que les règles d'alerte et les canaux proposés (seul le journal local est actif). Tant que rien n'est renseigné, l'accueil montre par où commencer, sans indice, et aucune source n'est interrogée automatiquement pour l'inventaire.
 
-Pour partir de votre propre inventaire : page *Analyse SOC*, ou page *Réglages* → *Modèle CSV*, compléter le fichier (avec les CPE si possible), puis *Importer un CSV*. En mode sans serveur, *Vider les CVE et l'inventaire* supprime d'abord la démonstration.
+La démonstration s'ouvre avec « Voir la démonstration » et se quitte depuis le bandeau. Elle n'est proposée que dans une application vide et refuse de s'ouvrir si un canal d'envoi est actif, pour ne pas lui envoyer de fausses alertes. Une application déjà ouverte avant la version 1.7 garde ses données, démonstration comprise.
+
+Les CVE sont **réelles et publiques** (NetScaler CVE-2025-7775, React2Shell, WSUS, Redis « RediShell », Ivanti Connect Secure, regreSSHion, ESXi, Terrapin…) avec leurs vecteurs CVSS (vérifiés par les tests). Les résumés, les scores EPSS et les dates de détection sont **illustratifs** ; l'inventaire, les statuts, les équipes et les notes sont **fictifs**. Un bandeau le rappelle sur toutes les pages. Une synchronisation remplace scores, EPSS et statut KEV par les valeurs officielles.
+
+Pour partir de votre propre inventaire : page *Analyse SOC*, ou page *Réglages* → *Modèle CSV*, compléter le fichier (avec les CPE si possible), puis *Importer un CSV*.
 
 ---
 

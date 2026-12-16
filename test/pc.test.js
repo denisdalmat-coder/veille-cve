@@ -88,7 +88,7 @@ test("cycle complet : détection, mise à jour du logiciel, clôture automatique
   globalThis.setTimeout = () => 0; // pas de tâche de fond pendant les tests
   await import('../public/js/local/backend.js');
   const call = (path, method = 'GET', body = undefined) => globalThis.VEILLE_BACKEND.request(path, { method, body });
-  await call('/api/meta');
+  await call('/api/demo', 'POST');
   globalThis.setTimeout = (fn) => real.setTimeout(fn, 0); // les pauses imposées par NVD sont neutralisées
   const asked = [];
   let failing = false;

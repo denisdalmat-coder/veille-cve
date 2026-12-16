@@ -35,13 +35,36 @@
 
   <main id="main">
     <div class="demo-banner" id="demo-banner" hidden>
-      <p><strong>Vous regardez une démonstration.</strong> Les failles sont réelles ; les équipements, les statuts et les dates sont fictifs. Décrivez votre infrastructure<span data-pc-only> ou analysez votre PC</span> pour les remplacer par vos données.</p>
-      <a class="btn small" href="#v=soc">Décrire mon infrastructure</a>
-      <a class="btn small" href="#v=pc" data-pc-only>Analyser mon PC</a>
+      <p><strong>Vous regardez une démonstration.</strong> Les failles sont réelles ; les équipements, les statuts et les dates sont fictifs.</p>
+      <button class="btn small" type="button" id="btn-demo-quit">Quitter la démonstration</button>
     </div>
 
     <!-- ============================== ACCUEIL ============================== -->
     <section class="view" id="view-dashboard" aria-label="Accueil">
+      <div class="welcome" id="welcome" hidden>
+        <header class="sky unknown">
+          <div id="welcome-icon"></div>
+          <h1>Quelles failles vous concernent&nbsp;?</h1>
+          <p>Dites à l'application ce que vous utilisez. Elle le compare aux failles publiées chaque jour et calcule votre indice de 0 à 100. Pour l'instant, rien n'est renseigné.</p>
+        </header>
+        <div class="welcome-choices">
+          <section class="card">
+            <h2>Décrire mon infrastructure</h2>
+            <p>Cochez vos serveurs, pare-feu et logiciels : Windows Server, FortiGate, VMware, Nginx, SAP… Vous obtenez les failles à corriger en premier, avec l'action et le délai.</p>
+            <a class="btn primary" href="#v=soc">Décrire mon infrastructure</a>
+          </section>
+          <section class="card" data-pc-only>
+            <h2>Analyser mon PC</h2>
+            <p>L'application compare les logiciels installés sous Windows aux failles connues et vérifie les réglages de protection. Il faut l'ouvrir avec le lanceur fourni, sans rien installer.</p>
+            <a class="btn" href="#v=pc">Analyser mon PC</a>
+          </section>
+        </div>
+        <section class="pc-strip welcome-demo">
+          <div><h2>Regarder d'abord un exemple</h2><p>La démonstration remplit l'application avec des équipements fictifs. Vous la quittez quand vous voulez.</p></div>
+          <button class="btn" type="button" id="btn-demo-start">Voir la démonstration</button>
+        </section>
+        <p class="muted">Sans rien renseigner, vous pouvez lire l'<a href="#v=news">actualité des failles</a>. Vous avez déjà un inventaire CSV<span data-pc-only> ou une sauvegarde</span> ? Importez-le dans les <a href="#v=sources">réglages</a>.</p>
+      </div>
       <div class="page-head">
         <div>
           <h1>Situation du jour</h1>

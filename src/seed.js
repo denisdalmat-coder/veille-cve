@@ -9,13 +9,33 @@ import { STATUS_LABEL } from './shared/scoring.js';
 
 const DAY = 86400000;
 
-export function isEmpty(db) {
-  return db.prepare('SELECT COUNT(*) AS n FROM cve').get().n === 0
-    && !db.prepare("SELECT 1 FROM setting WHERE key = 'demo'").get(); // démonstration retirée : ne pas la recharger au démarrage
-}
-
 const SAMPLE = path.join(ROOT, 'data', 'sample-dataset.json');
 const sample = () => JSON.parse(fs.readFileSync(SAMPLE, 'utf8'));
+
+/** Règles d'alerte et canaux proposés au départ ; seul le journal local est actif. */
+function installDefaults(db, data = sample()) {
+  if (db.prepare('SELECT (SELECT COUNT(*) FROM channel) + (SELECT COUNT(*) FROM alert_rule) AS n').get().n) return;
+  const channelIds = {};
+  const insChannel = db.prepare('INSERT INTO channel(name, type, enabled, config, created_at) VALUES (?,?,?,?,?)');
+  for (const ch of data.channels) {
+    channelIds[ch.key] = Number(insChannel.run(ch.name, ch.type, ch.enabled ? 1 : 0, JSON.stringify(ch.config ?? {}), nowIso()).lastInsertRowid);
+  }
+  const insRule = db.prepare('INSERT INTO alert_rule(name, enabled, match, conditions, mode, channel_ids, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)');
+  for (const r of data.rules) {
+    insRule.run(r.name, 1, r.match, JSON.stringify(r.conditions), r.mode, JSON.stringify(r.channels.map((k) => channelIds[k]).filter(Boolean)), nowIso(), nowIso());
+  }
+}
+
+/** Premier lancement : règles et canaux proposés, aucune donnée. Renvoie vrai si la base vient d'être préparée. */
+export function initDb(db) {
+  if (db.prepare("SELECT 1 FROM setting WHERE key = 'demo'").get() || db.prepare('SELECT 1 FROM cve LIMIT 1').get()) return false;
+  tx(db, () => { installDefaults(db); setSetting(db, 'demo', false); });
+  return true;
+}
+
+/** Rien n'est encore renseigné : l'accueil propose par où commencer, et il n'y a aucune faille à chercher. */
+export const isBlank = (db) => !getSetting(db, 'demo') && !getSetting(db, 'watch_keywords')?.length
+  && !db.prepare('SELECT 1 FROM asset LIMIT 1').get() && !db.prepare('SELECT 1 FROM tracking LIMIT 1').get();
 
 /** Équipements fictifs encore présents : l'analyse SOC les ignore. */
 export const fictionalIds = (db) => new Set(getSetting(db, 'demo') ? sample().assets.map((a) => a.id) : []);
@@ -40,6 +60,7 @@ export function clearDemo(db) {
     }
     for (const c of gone) db.prepare('DELETE FROM cve WHERE id = ?').run(c.id);
     if (sameWords) setSetting(db, 'watch_keywords', []);
+    db.exec('DELETE FROM ingestion_run'); // la première vraie recherche couvre toute sa période
     setSetting(db, 'demo', false);
   });
 }
@@ -47,7 +68,7 @@ export function clearDemo(db) {
 /**
  * Charge le jeu de démonstration. Les dates de détection/résolution sont exprimées en
  * « jours avant aujourd'hui » pour que la météo et les tendances restent parlantes
- * quel que soit le jour du premier lancement.
+ * quel que soit le jour où on l'ouvre.
  */
 export async function seedDemo(db, { file = SAMPLE, quiet = false } = {}) {
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -132,16 +153,7 @@ export async function seedDemo(db, { file = SAMPLE, quiet = false } = {}) {
       for (const n of t.notes ?? []) act.run(c.id, 'note', n.author, n.body, null, null, iso(at(n.d, 14, 20)));
     }
 
-    const channelIds = {};
-    const insChannel = db.prepare('INSERT INTO channel(name, type, enabled, config, created_at) VALUES (?,?,?,?,?)');
-    for (const ch of data.channels) {
-      channelIds[ch.key] = Number(insChannel.run(ch.name, ch.type, ch.enabled ? 1 : 0, JSON.stringify(ch.config ?? {}), nowIso()).lastInsertRowid);
-    }
-    const insRule = db.prepare('INSERT INTO alert_rule(name, enabled, match, conditions, mode, channel_ids, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)');
-    for (const r of data.rules) {
-      insRule.run(r.name, 1, r.match, JSON.stringify(r.conditions), r.mode, JSON.stringify(r.channels.map((k) => channelIds[k]).filter(Boolean)), nowIso(), nowIso());
-    }
-
+    installDefaults(db, data);
     setSetting(db, 'watch_keywords', data.settings?.watch_keywords ?? []);
     setSetting(db, 'demo', true);
   });

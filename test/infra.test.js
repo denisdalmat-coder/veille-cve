@@ -75,6 +75,7 @@ after(() => child?.kill());
 
 /** Part de la démonstration : la description la remplace, l'inventaire et l'analyse montrent la même liste. */
 async function scenario(call, imported) {
+  await call('/api/demo', 'POST');
   await call('/api/settings', 'PUT', { auto_sync: false });
   await imported(['CVE-2026-200001', 'CVE-2026-200002'], 'fw-edge-01');
   await call('/api/cves/CVE-2026-200002', 'PATCH', { status: 'in_progress', author: 'essai' });
