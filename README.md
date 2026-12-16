@@ -6,7 +6,7 @@ tableau de bord filtrable, fiche de traitement par CVE et moteur d'alertes multi
 
 - **Analyse de ce PC** : logiciels installés comparés à NVD, 15 indicateurs de protection de Windows, liste d'actions classée. Rien à installer.
 - **Actualité monde et France** : fil d'actualité, analyse par éditeur, tendances sur douze mois, alertes du CERT-FR, rapport imprimable.
-- **Analyse SOC** : vous décrivez votre infrastructure, l'application ne garde que les failles récentes qui la concernent et les classe en P1, P2, P3, avec action, délai et requête de chasse Splunk.
+- **Analyse SOC** : vous décrivez votre infrastructure, l'application ne garde que les failles récentes qui la concernent et les classe en P1, P2, P3, avec action, délai et requête de chasse Splunk. Les alertes urgentes s'affichent à l'accueil et les nouvelles peuvent être envoyées à vos canaux.
 - **Mises à jour automatiques** : nouvelles failles toutes les 2 h, analyse du PC chaque jour, clôture des failles corrigées.
 - **Trois façons de l'utiliser** : le lanceur Windows (avec analyse du PC), le fichier HTML seul, ou un serveur Node.js.
 - Zéro dépendance. Le serveur demande Node.js ≥ 22.15 (SQLite intégré `node:sqlite`, `fetch`, `node:test`). Testé avec Node 26.
@@ -49,7 +49,7 @@ Le KEV est lu sur le miroir GitHub officiel de la CISA, car cisa.gov refuse les 
 
 ```bash
 npm start            # http://127.0.0.1:8080 (base data/veille.db créée et peuplée au 1er lancement)
-npm test             # 46 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
+npm test             # 72 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
 npm run build        # régénère Veille-CVE.html et docs/index.html après une modification
 npm run seed         # réinitialise la base avec le jeu de démonstration
 npm run sync         # synchronise KEV + NVD + EPSS (ou : npm run sync -- kev epss)
@@ -113,6 +113,7 @@ Pipeline de synchronisation (`src/ingest/sync.js`) : **KEV → enrichissement NV
 | `scripts/build-standalone.js` | Assemble le fichier HTML unique |
 | `src/shared/news.js`, `scripts/build-news.js` | Actualité : agrégation par éditeur, collecte des sources mondiales et françaises (`npm run news`, environ 5 minutes) |
 | `src/shared/soc.js`, `public/js/soc.js` | Analyse SOC : catalogue de technologies, comparaison des versions, notation, rédaction des alertes, formulaire |
+| `src/shared/soc-watch.js` | Surveillance SOC : résumé de l'accueil, détection et envoi des nouvelles alertes |
 | `data/flux-soc.json` | Failles à croiser avec l'infrastructure, produites par la même collecte (`npm run news`) |
 | `.github/workflows/actualite.yml` | Collecte automatique deux fois par jour, publiée dans la branche `actualite` |
 | `data/actualite.json` | Relevé fourni avec l'application, utilisé tant qu'aucun plus récent n'est joignable |
@@ -212,7 +213,8 @@ Score sur 100 = exploitation (40) + importance de l'actif (25) + exposition rés
 - Les failles réglées par un même correctif sont regroupées sous la plus grave. Les mises à jour de Windows étant cumulatives, l'application propose la dernière connue.
 - Pour Ubuntu, l'avis de Canonical prime : une faille déclarée « non concerné » est écartée, et un correctif pas encore publié est signalé comme tel.
 - Les textes sont rédigés automatiquement à partir des fiches publiques. Les requêtes Splunk sont des modèles non testés sur votre environnement. La pondération est propre au projet.
-- **Votre description reste sur votre poste** (navigateur, ou base du serveur). L'application télécharge le même fichier public pour tout le monde et fait le tri localement.
+- **Notifications** (page *Alertes*, désactivées par défaut) : une nouvelle alerte P1, ou P1 et P2, est envoyée une fois aux canaux choisis, puis de nouveau si sa priorité monte. Contrôle toutes les 30 minutes : avec le serveur en continu (sauf `AUTO_SYNC=0`), sans serveur tant que l'application est ouverte. Ce qui apparaît quand vous décrivez ou modifiez l'infrastructure n'est pas envoyé. Si tous les envois échouent, un nouvel essai a lieu au contrôle suivant. Le message contient le nom et la version des produits concernés.
+- **Votre description reste sur votre poste** (navigateur, ou base du serveur), hormis les produits cités dans les notifications que vous activez. L'application télécharge le même fichier public pour tout le monde et fait le tri localement.
 
 ---
 
@@ -300,6 +302,8 @@ L'URL d'un webhook Slack/Teams valant secret, l'interface n'en affiche que l'hô
 | GET | `/api/dashboard?…filtres` | Météo, contributeurs, périmètres, KPIs, tendance 90 j, détections hebdo, éditeurs |
 | GET | `/api/news` | Actualité monde et France, par éditeur |
 | GET / PUT | `/api/soc` | Failles à analyser et infrastructure décrite / enregistrement de l'infrastructure |
+| GET | `/api/soc/summary` | Alertes SOC par priorité, trois plus urgentes, derniers envois |
+| PUT | `/api/soc/watch` | Notifications SOC `{enabled, level: "P1" ou "P2", channel_ids[]}` |
 | GET | `/api/cves?…filtres&sort=&dir=&page=&page_size=` | Liste paginée (tri : priority, cvss, epss, detected, published, sla, id, vendor, status) |
 | GET | `/api/cves/export.csv?…` | Export CSV (UTF-8, `;`, protégé contre l'injection de formules) |
 | GET / PATCH | `/api/cves/:id` | Fiche complète / statut, assignation, ajustements, note |

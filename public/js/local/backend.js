@@ -19,6 +19,7 @@ import {
 } from '/shared/pc.js';
 import { NEWS_URL, isNews, newest } from '/shared/news.js';
 import { SOC_URL, cleanInfra, isSoc } from '/shared/soc.js';
+import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from '/shared/soc-watch.js';
 import { deliver } from './notify.js';
 
 const KEY = 'veille-cve:v1';
@@ -697,9 +698,9 @@ route('GET', '/api/news', async () => {
 let fluxCache = null;
 let fluxAt = 0;
 /** Failles récentes à croiser avec l'infrastructure décrite ; celle-ci reste dans ce navigateur. */
-route('GET', '/api/soc', async () => {
+async function loadFlux({ online = true } = {}) {
   fluxCache ??= globalThis.VEILLE_SOC ?? null;
-  if (Date.now() - fluxAt > 3600000) {
+  if (online && Date.now() - fluxAt > 3600000) {
     fluxAt = Date.now() - 3300000;
     try {
       const res = await fetch(SOC_URL, { signal: AbortSignal.timeout(15000) });
@@ -708,14 +709,45 @@ route('GET', '/api/soc', async () => {
     } catch { /* hors connexion : dernier relevé connu */ }
   }
   if (!isSoc(fluxCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
-  return { flux: fluxCache, infra: cleanInfra(db.settings.soc_infra) };
-});
-route('PUT', '/api/soc', ({ body }) => {
+  return fluxCache;
+}
+const socInfra = () => cleanInfra(db.settings.soc_infra);
+const socWatch = () => cleanWatch(db.settings.soc_watch);
+const setWatch = (w) => { db.settings.soc_watch = w; save(); };
+let watching = null;
+let watchedAt = 0;
+/** Compare le dernier relevé au précédent et prévient les canaux choisis. Un seul passage à la fois. */
+function checkSoc() {
+  watchedAt = Date.now();
+  watching ??= (async () => {
+    if (!socInfra()) return { created: 0 };
+    const flux = await loadFlux();
+    return runWatch({
+      flux, infra: socInfra(), load: socWatch, store: setWatch,
+      send: async (ids, events) => {
+        const results = [];
+        for (const ch of db.channels.filter((c) => ids.includes(c.id))) results.push(await deliver(ch, events, 'realtime', { desktop: db.settings.desktop }));
+        return results;
+      },
+    });
+  })().finally(() => { watching = null; });
+  return watching;
+}
+route('GET', '/api/soc', async () => ({ flux: await loadFlux(), infra: socInfra(), watch: publicWatch(socWatch()) }));
+route('PUT', '/api/soc', async ({ body }) => {
   const infra = cleanInfra(body);
   if (!infra) throw new HttpError(400, 'Description invalide');
+  const flux = await loadFlux({ online: false }).catch(() => null);
+  if (flux) db.settings.soc_watch = rebase(flux, socInfra(), infra, socWatch());
   db.settings.soc_infra = infra;
   save();
   return { infra };
+});
+route('GET', '/api/soc/summary', async () => socSummary(await loadFlux(), socInfra(), socWatch()));
+route('PUT', '/api/soc/watch', ({ body }) => {
+  const w = saveWatch(socWatch(), body, db.channels);
+  setWatch(w);
+  return publicWatch(w);
 });
 route('GET', '/api/dashboard', ({ sp }) => dashboardFor(enriched(), db.assets, sp));
 route('GET', '/api/cves', ({ sp }) => listPage(enriched(), sp));
@@ -799,6 +831,7 @@ route('DELETE', '/api/channels/:id', ({ params }) => {
   const ch = find(db.channels, params.id, 'Canal');
   db.channels = db.channels.filter((x) => x !== ch);
   for (const r of db.rules) r.channel_ids = r.channel_ids.filter((id) => id !== ch.id);
+  db.settings.soc_watch = dropChannel(socWatch(), ch.id);
   save();
   return { deleted: true };
 });
@@ -810,7 +843,11 @@ route('GET', '/api/alerts', ({ sp }) => ({
   events: [...db.events].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).slice(0, Number(sp.get('limit')) || 200)
     .map((e) => ({ ...e, rule_name: db.rules.find((r) => r.id === e.rule_id)?.name ?? '—', cve_title: db.cves[e.cve_id]?.title ?? '' })),
 }));
-route('POST', '/api/alerts/evaluate', async () => { const r = await evaluateRules(); save(); return r; });
+route('POST', '/api/alerts/evaluate', async () => {
+  const r = await evaluateRules();
+  save();
+  return { ...r, soc: (await checkSoc().catch(() => ({ created: 0 }))).created };
+});
 route('POST', '/api/alerts/digest', () => sendDigest());
 
 route('GET', '/api/sources', () => ({
@@ -882,6 +919,7 @@ async function start() {
     if (e.key === KEY && e.newValue && !running && !pcRun) { try { db = JSON.parse(e.newValue); } catch { /* écriture incomplète : ignorée */ } }
   });
   const tick = async () => {
+    if (leader && db.settings.auto_sync && Date.now() - watchedAt > 30 * 60000) await checkSoc().catch((e) => console.warn('[soc]', e));
     if (!leader || running || pcRun) return;
     const last = Math.max(0, ...db.runs.filter((r) => r.source !== 'epss').map((r) => Date.parse(r.started_at)));
     if (db.settings.auto_sync && Date.now() - last > 2 * 3600000) { await runSync(Object.keys(SOURCES)); return; }

@@ -517,7 +517,7 @@ function groupAlerts(alerts) {
     const action = actionOf(c, hits, score, priority, fix);
     return {
       id: c.id, priority, score, title: titleOf(c, hits[0]), cvss: c.cvss, epss: c.epss, kev: c.kev, exploited: isExploited(c), fr: c.fr, text: c.text, ref: c.ref, published: c.published, also,
-      assets: hits.map((h) => ({ label: h.label, version: h.version, check: h.checkable ? (h.sure ? 'version touchée' : 'version à vérifier') : '' })),
+      assets: hits.map((h) => ({ label: h.label, version: h.version, exp: h.exp, check: h.checkable ? (h.sure ? 'version touchée' : 'version à vérifier') : '' })),
       analysis: analysisOf(c, hits, score), action: action.text, sla: action.sla, hunt: huntText, spl,
     };
   });

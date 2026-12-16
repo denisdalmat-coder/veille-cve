@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-erjZd6s3vhyqtACuwRNaDx1UGzZbPfnjojS7lRzSiPY='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZLtXOCDX+klVGpM0BwoJpzmV+rw0E69f72MaoJbYFe8='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Veille CVE, météo des menaces</title>
@@ -595,6 +595,22 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .soc-count strong { font: 600 36px/1.15 var(--display); }
 .soc-count small { font-size: 14px; color: var(--text-2); }
 .soc-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 14px; }
+.soc-home.urgent { border-left: 5px solid var(--tier-critical); }
+.soc-home .card-head:last-child { margin-bottom: 0; }
+.soc-top { list-style: none; margin: 0; padding: 0; }
+.soc-top li { border-top: 1px solid var(--border); }
+.soc-top button { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; padding: 11px 6px; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.soc-top button:hover { background: var(--surface-2); }
+.soc-top-p { font: 600 22px/1 var(--display); }
+.soc-top-sla { font-weight: 600; white-space: nowrap; }
+.soc-watch-line { margin: 0; }
+.watch-form { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; }
+.watch-form > * { margin: 0; }
+.watch-form > label:not(.checkline) { display: grid; gap: 4px; }
+.watch-form .checkline { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.watch-form fieldset { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 2px 22px; padding: 0; border: 0; }
+.watch-form .form-error { flex: 1 1 100%; }
+.watch-form .form-error:empty { display: none; }
 .soc-alert { --level: var(--tier-medium); border-left: 5px solid var(--level); }
 .soc-alert.P1 { --level: var(--tier-critical); }
 .soc-alert.P2 { --level: var(--tier-high); }
@@ -780,7 +796,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
     <nav class="nav" aria-label="Sections">
       <a href="#v=dashboard" data-view="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Accueil</span></a>
       <a href="#v=news" data-view="news"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9s.5-6 3.5-9"/></svg><span>Actualité</span></a>
-      <a href="#v=soc" data-view="soc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.6-8 9-4.800-1.400-8-4.500-8-9V6z"/><path d="M12 8v5M12 16v.01"/></svg><span>Analyse SOC</span></a>
+      <a href="#v=soc" data-view="soc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.6-8 9-4.800-1.400-8-4.500-8-9V6z"/><path d="M12 8v5M12 16v.01"/></svg><span>Analyse SOC</span><span class="count" id="nav-soc" hidden></span></a>
       <a href="#v=pc" data-view="pc" id="nav-pc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg><span>Mon PC</span></a>
       <a href="#v=list" data-view="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Vulnérabilités</span></a>
       <a href="#v=alerts" data-view="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span>Alertes</span><span class="count" id="nav-pending" hidden></span></a>
@@ -814,6 +830,8 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
         </div>
       </div>
 
+      <section class="card soc-home" id="soc-home" hidden></section>
+
       <div class="overview">
         <article class="sky" id="weather" aria-live="polite"></article>
         <section class="card first-card">
@@ -824,6 +842,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 
       <div class="kpis" id="kpis"></div>
 
+      <section class="pc-strip" id="soc-invite" hidden></section>
       <section class="pc-strip" id="pc-strip" hidden></section>
 
       <section class="card">
@@ -1038,6 +1057,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
           <div id="channels"></div>
         </section>
       </div>
+      <section class="card" id="soc-watch"></section>
       <section class="card">
         <header class="card-head row">
           <div>
@@ -1166,6 +1186,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
       </table>
       <p><strong>Priorités :</strong> P1 à partir de 80 (24 à 48 h), P2 à partir de 60 (7 jours), P3 à partir de 40 (30 jours). Une faille exploitée, sans compte et sur un actif accessible depuis Internet est toujours P1. Cette pondération est propre à l'application : ce n'est pas une formule officielle de Splunk.</p>
       <p>Une faille est écartée pour sa version seulement si vous avez indiqué une version et que l'éditeur publie des plages précises. Pour Windows et les autres produits Microsoft corrigés par numéro KB, l'application ne sait pas si le correctif est déjà installé.</p>
+      <p><strong>Notifications :</strong> une alerte est envoyée une seule fois, quand elle apparaît ou quand sa priorité monte. Ce qui s'affiche au moment où vous décrivez ou modifiez votre infrastructure n'est pas envoyé. Si tous les envois échouent, l'application réessaie toutes les 30 minutes.</p>
 
       <h2>6. Sources et fréquences</h2>
       <table class="data-table">
@@ -2198,7 +2219,7 @@ function formatMessage(events, { kind = 'realtime', baseUrl = '' } = {}) {
     : kind === 'digest'
       ? `Digest quotidien veille CVE : ${events.length} alerte(s), priorité max ${worst}/100`
       : `${events.length} nouvelles alertes CVE (priorité max ${worst}/100)`;
-  const link = (e) => (baseUrl ? `${baseUrl}#cve=${encodeURIComponent(e.cve_id)}` : `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(e.cve_id)}`);
+  const link = (e) => (baseUrl ? e.soc ? `${baseUrl}#v=soc` : `${baseUrl}#cve=${encodeURIComponent(e.cve_id)}` : `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(e.cve_id)}`);
 
   const text = [head, '', ...events.map((e) => [
     eventLine(e),
@@ -3560,7 +3581,7 @@ function groupAlerts(alerts) {
     const action = actionOf(c, hits, score, priority, fix);
     return {
       id: c.id, priority, score, title: titleOf(c, hits[0]), cvss: c.cvss, epss: c.epss, kev: c.kev, exploited: isExploited(c), fr: c.fr, text: c.text, ref: c.ref, published: c.published, also,
-      assets: hits.map((h) => ({ label: h.label, version: h.version, check: h.checkable ? (h.sure ? 'version touchée' : 'version à vérifier') : '' })),
+      assets: hits.map((h) => ({ label: h.label, version: h.version, exp: h.exp, check: h.checkable ? (h.sure ? 'version touchée' : 'version à vérifier') : '' })),
       analysis: analysisOf(c, hits, score), action: action.text, sla: action.sla, hunt: huntText, spl,
     };
   });
@@ -3586,6 +3607,132 @@ ${a.spl}
 }
 
 return { SOC_URL, SOC_DAYS, SOC_KEV_DAYS, TECHS, TECH, SOC_CRIT, SOC_EXPO, CONTROLS, EXAMPLE_INFRA, cleanInfra, infraFromAssets, versionStatus, slimSoc, selectSoc, msrcFixes, ubuntuFixes, isSoc, PRIORITIES, scoreSoc, priorityOf, huntOf, analyze, NOTHING, assetLine, scoreLine, toMarkdown };
+})();
+// ---- src/shared/soc-watch.js
+__m["src/shared/soc-watch.js"] = (() => {
+/**
+ * Surveillance de l'analyse SOC : résumé pour l'accueil et notification des nouvelles alertes.
+ * Module commun au serveur et au navigateur ; chaque mode fournit sa lecture, son écriture et ses canaux.
+ *
+ * « Nouvelle » = absente du dernier passage, ou passée à une priorité plus haute. Ce qui est déjà affiché
+ * quand l'infrastructure est décrite ou modifiée n'est pas notifié : la personne vient de le voir.
+ */
+const { analyze } = __m["src/shared/soc.js"];
+const { HttpError, statusOf } = __m["src/shared/model.js"];
+
+const RANK = { P3: 1, P2: 2, P1: 3 };
+const TIER = { P1: 'critical', P2: 'high', P3: 'medium' };
+const rank = (p) => RANK[p] ?? 0;
+const MAX_SEEN = 3000;
+const MAX_LOG = 20;
+
+/** N'accepte que des valeurs connues : le contenu peut venir d'une sauvegarde importée. `seen` vaut null avant le premier passage. */
+function cleanWatch(raw) {
+  const w = raw && typeof raw === 'object' ? raw : {};
+  const isId = (id) => /^CVE-\d{4}-\d{4,}$/.test(id);
+  return {
+    enabled: w.enabled === true,
+    level: w.level === 'P2' ? 'P2' : 'P1',
+    channel_ids: [...new Set((Array.isArray(w.channel_ids) ? w.channel_ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))],
+    seen: w.seen && typeof w.seen === 'object' ? Object.fromEntries(Object.entries(w.seen).filter(([id, p]) => isId(id) && RANK[p]).slice(-MAX_SEEN)) : null,
+    log: (Array.isArray(w.log) ? w.log : []).slice(0, MAX_LOG)
+      .map((e) => ({ at: String(e?.at ?? ''), ids: (Array.isArray(e?.ids) ? e.ids : []).filter(isId), status: String(e?.status ?? ''), channels: (Array.isArray(e?.channels) ? e.channels : []).map(String), error: e?.error ? String(e.error) : null })),
+  };
+}
+
+/** Priorité de chaque faille qui concerne l'infrastructure, y compris celles regroupées sous une autre ou déjà traitées. */
+function levelsOf(flux, infra) {
+  const out = {};
+  if (!infra) return out;
+  const r = analyze(flux, infra);
+  for (const a of [...r.alerts, ...r.done]) for (const x of [a, ...a.also]) out[x.id] = x.priority;
+  return out;
+}
+const merge = (seen, levels) => {
+  const out = { ...seen };
+  for (const [id, p] of Object.entries(levels)) if (rank(p) > rank(out[id])) out[id] = p;
+  return out;
+};
+
+/** À appeler quand la description change : ce que le changement fait apparaître à l'écran est considéré comme vu. */
+function rebase(flux, before, after, watch) {
+  const was = watch.seen ? levelsOf(flux, before) : {};
+  const shown = Object.fromEntries(Object.entries(levelsOf(flux, after)).filter(([id, p]) => rank(p) > rank(was[id])));
+  return { ...watch, seen: merge(watch.seen, shown) };
+}
+
+/** Alertes à notifier depuis le dernier passage. Le premier passage ne fait que mémoriser l'existant. */
+function planWatch(flux, infra, watch) {
+  const seen = merge(watch.seen, levelsOf(flux, infra));
+  if (!watch.seen || !watch.enabled) return { seen, fresh: [] };
+  const fresh = analyze(flux, infra).alerts.filter((a) => rank(a.priority) >= rank(watch.level) && rank(a.priority) > rank(watch.seen[a.id]));
+  return { seen, fresh };
+}
+
+/** Même format que les autres alertes : les canaux existants n'ont pas à distinguer l'origine. */
+function socEvent(a) {
+  const exposures = a.assets.map((x) => x.exp);
+  return {
+    cve_id: a.id, title: a.title, tier: TIER[a.priority], priority: a.score.total, ssvc: null, cvss: a.cvss, epss: a.epss,
+    exploited: a.exploited, kev: Boolean(a.kev), exposure: ['external', 'internal', 'isolated'].find((e) => exposures.includes(e)) ?? null,
+    assets: a.assets.map((x) => `${x.label}${x.version ? ` ${x.version}` : ''}`),
+    rule_name: 'Analyse SOC', reasons: [`${a.priority}. ${a.action}`], soc: { priority: a.priority, sla: a.sla, also: a.also.map((x) => x.id) },
+  };
+}
+
+/**
+ * Un passage de surveillance.
+ * @param load  () => surveillance enregistrée ; relue après l'envoi, car elle a pu changer entre-temps
+ * @param store (surveillance) => void
+ * @param send  (channel_ids, événements) => résultats par canal
+ */
+async function runWatch({ flux, infra, load, store, send }) {
+  if (!infra) return { created: 0 };
+  const before = cleanWatch(load());
+  const { seen, fresh } = planWatch(flux, infra, before);
+  store({ ...before, seen }); // mémorisé avant l'envoi : deux passages rapprochés n'envoient pas deux fois
+  if (!fresh.length) return { created: 0 };
+  const results = await send(before.channel_ids, fresh.map(socEvent));
+  const status = statusOf(results);
+  const now = cleanWatch(load());
+  if (status === 'failed') { // rien n'est parti : nouvel essai au prochain passage
+    for (const a of fresh) { if (before.seen[a.id]) now.seen[a.id] = before.seen[a.id]; else delete now.seen[a.id]; }
+  }
+  const entry = {
+    at: new Date().toISOString(), ids: fresh.map((a) => a.id), status, channels: results.filter((r) => r.status === 'sent').map((r) => r.channel),
+    error: results.find((r) => r.status === 'failed')?.error ?? null,
+  };
+  const retry = now.log[0]?.status === 'failed'; // l'échec précédent est remplacé par le nouvel essai
+  store({ ...now, log: [entry, ...now.log.slice(retry ? 1 : 0)].slice(0, MAX_LOG) });
+  return { created: fresh.length, status };
+}
+
+function saveWatch(watch, body, channels) {
+  const next = cleanWatch({ ...watch, enabled: body.enabled, level: body.level, channel_ids: body.channel_ids });
+  next.channel_ids = next.channel_ids.filter((id) => channels.some((c) => c.id === id));
+  if (next.enabled && !next.channel_ids.length) throw new HttpError(400, 'Choisissez au moins un canal.');
+  return next;
+}
+/** Un canal supprimé ne doit plus être visé ; sans canal restant, la notification s'arrête. */
+function dropChannel(watch, id) {
+  const channel_ids = watch.channel_ids.filter((c) => c !== id);
+  return { ...watch, channel_ids, enabled: watch.enabled && channel_ids.length > 0 };
+}
+const publicWatch = ({ seen, ...w }) => w;
+
+/** Ce que l'accueil affiche. */
+function socSummary(flux, infra, watch) {
+  if (!infra || !(Object.keys(infra.techs).length + infra.others.length)) return { described: false, watch: publicWatch(watch) };
+  const { alerts } = analyze(flux, infra);
+  return {
+    described: true, generated_at: flux.generated_at, watch: publicWatch(watch),
+    counts: Object.fromEntries(Object.keys(TIER).map((p) => [p, alerts.filter((a) => a.priority === p).length])),
+    top: alerts.filter((a) => a.priority === 'P1').slice(0, 3)
+      .map((a) => ({ id: a.id, title: a.title, priority: a.priority, total: a.score.total, sla: a.sla, exploited: a.exploited, assets: a.assets.map((x) => x.label) })),
+  };
+}
+
+return { cleanWatch, rebase, planWatch, socEvent, runWatch, saveWatch, dropChannel, publicWatch, socSummary };
 })();
 // ---- public/js/local/notify.js
 __m["public/js/local/notify.js"] = (() => {
@@ -3704,6 +3851,7 @@ const { NVD_API, NVD_MAX_WINDOW_DAYS, kevRecord, nvdDate, parseNvdVulnerability,
 const { PC_PERIMETER, fixedVersion, highestVersion, identifySoftware, normalizeScan, nvdAnyVersion, nvdQueries, pcIndicators, pcMatch } = __m["src/shared/pc.js"];
 const { NEWS_URL, isNews, newest } = __m["src/shared/news.js"];
 const { SOC_URL, cleanInfra, isSoc } = __m["src/shared/soc.js"];
+const { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } = __m["src/shared/soc-watch.js"];
 const { deliver } = __m["public/js/local/notify.js"];
 
 const KEY = 'veille-cve:v1';
@@ -4382,9 +4530,9 @@ route('GET', '/api/news', async () => {
 let fluxCache = null;
 let fluxAt = 0;
 /** Failles récentes à croiser avec l'infrastructure décrite ; celle-ci reste dans ce navigateur. */
-route('GET', '/api/soc', async () => {
+async function loadFlux({ online = true } = {}) {
   fluxCache ??= globalThis.VEILLE_SOC ?? null;
-  if (Date.now() - fluxAt > 3600000) {
+  if (online && Date.now() - fluxAt > 3600000) {
     fluxAt = Date.now() - 3300000;
     try {
       const res = await fetch(SOC_URL, { signal: AbortSignal.timeout(15000) });
@@ -4393,14 +4541,45 @@ route('GET', '/api/soc', async () => {
     } catch { /* hors connexion : dernier relevé connu */ }
   }
   if (!isSoc(fluxCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
-  return { flux: fluxCache, infra: cleanInfra(db.settings.soc_infra) };
-});
-route('PUT', '/api/soc', ({ body }) => {
+  return fluxCache;
+}
+const socInfra = () => cleanInfra(db.settings.soc_infra);
+const socWatch = () => cleanWatch(db.settings.soc_watch);
+const setWatch = (w) => { db.settings.soc_watch = w; save(); };
+let watching = null;
+let watchedAt = 0;
+/** Compare le dernier relevé au précédent et prévient les canaux choisis. Un seul passage à la fois. */
+function checkSoc() {
+  watchedAt = Date.now();
+  watching ??= (async () => {
+    if (!socInfra()) return { created: 0 };
+    const flux = await loadFlux();
+    return runWatch({
+      flux, infra: socInfra(), load: socWatch, store: setWatch,
+      send: async (ids, events) => {
+        const results = [];
+        for (const ch of db.channels.filter((c) => ids.includes(c.id))) results.push(await deliver(ch, events, 'realtime', { desktop: db.settings.desktop }));
+        return results;
+      },
+    });
+  })().finally(() => { watching = null; });
+  return watching;
+}
+route('GET', '/api/soc', async () => ({ flux: await loadFlux(), infra: socInfra(), watch: publicWatch(socWatch()) }));
+route('PUT', '/api/soc', async ({ body }) => {
   const infra = cleanInfra(body);
   if (!infra) throw new HttpError(400, 'Description invalide');
+  const flux = await loadFlux({ online: false }).catch(() => null);
+  if (flux) db.settings.soc_watch = rebase(flux, socInfra(), infra, socWatch());
   db.settings.soc_infra = infra;
   save();
   return { infra };
+});
+route('GET', '/api/soc/summary', async () => socSummary(await loadFlux(), socInfra(), socWatch()));
+route('PUT', '/api/soc/watch', ({ body }) => {
+  const w = saveWatch(socWatch(), body, db.channels);
+  setWatch(w);
+  return publicWatch(w);
 });
 route('GET', '/api/dashboard', ({ sp }) => dashboardFor(enriched(), db.assets, sp));
 route('GET', '/api/cves', ({ sp }) => listPage(enriched(), sp));
@@ -4484,6 +4663,7 @@ route('DELETE', '/api/channels/:id', ({ params }) => {
   const ch = find(db.channels, params.id, 'Canal');
   db.channels = db.channels.filter((x) => x !== ch);
   for (const r of db.rules) r.channel_ids = r.channel_ids.filter((id) => id !== ch.id);
+  db.settings.soc_watch = dropChannel(socWatch(), ch.id);
   save();
   return { deleted: true };
 });
@@ -4495,7 +4675,11 @@ route('GET', '/api/alerts', ({ sp }) => ({
   events: [...db.events].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).slice(0, Number(sp.get('limit')) || 200)
     .map((e) => ({ ...e, rule_name: db.rules.find((r) => r.id === e.rule_id)?.name ?? '—', cve_title: db.cves[e.cve_id]?.title ?? '' })),
 }));
-route('POST', '/api/alerts/evaluate', async () => { const r = await evaluateRules(); save(); return r; });
+route('POST', '/api/alerts/evaluate', async () => {
+  const r = await evaluateRules();
+  save();
+  return { ...r, soc: (await checkSoc().catch(() => ({ created: 0 }))).created };
+});
 route('POST', '/api/alerts/digest', () => sendDigest());
 
 route('GET', '/api/sources', () => ({
@@ -4567,6 +4751,7 @@ async function start() {
     if (e.key === KEY && e.newValue && !running && !pcRun) { try { db = JSON.parse(e.newValue); } catch { /* écriture incomplète : ignorée */ } }
   });
   const tick = async () => {
+    if (leader && db.settings.auto_sync && Date.now() - watchedAt > 30 * 60000) await checkSoc().catch((e) => console.warn('[soc]', e));
     if (!leader || running || pcRun) return;
     const last = Math.max(0, ...db.runs.filter((r) => r.source !== 'epss').map((r) => Date.parse(r.started_at)));
     if (db.settings.auto_sync && Date.now() - last > 2 * 3600000) { await runSync(Object.keys(SOURCES)); return; }
@@ -5360,7 +5545,9 @@ const nvd = (id) => link(`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(
 const LEVEL = { P1: 'critical', P2: 'high', P3: 'medium' };
 const PARTS = [['exploit', 'Exploitation', 40], ['impact', 'Importance de l\'actif', 25], ['exposure', 'Exposition réseau', 20], ['residual', 'Protections manquantes', 15]];
 
-let ctx = null; // { api, toast, openReport, getAssets, isDemo }
+let ctx = null; // { api, toast, openReport, getAssets, isDemo, showView }
+let watch = null; // réglages de notification
+let focusId = null; // alerte à montrer, choisie depuis l'accueil
 let flux = null;
 let infra = null;
 let draft = null; // infrastructure en cours de saisie ; null quand les alertes sont affichées
@@ -5455,6 +5642,7 @@ function resultHtml() {
   return `${age >= 3 ? `<p class="stale" role="status"><strong>Ces données ont ${plural(age, 'jour')}.</strong> La collecte quotidienne n'a pas pu être lue ; le dernier relevé disponible est utilisé.</p>` : ''}
     <div class="soc-counts" role="group" aria-label="Filtrer par priorité">${Object.entries(PRIORITIES).map(([p, { label, min }]) => `<button type="button" class="soc-count" data-filter="${p}" aria-pressed="${ui.filter === p}"><span><i class="dot ${LEVEL[p]}"></i> ${p}, ${label.toLowerCase()}</span><strong>${count(p)}</strong><small>score de ${min} ou plus</small></button>`).join('')}</div>
     <div id="soc-list">${listHtml()}</div>
+    <p class="soc-watch-line">${watchText(watch)} <a href="#v=alerts">${watch?.enabled ? 'Modifier' : 'Être prévenu des nouvelles alertes'}</a></p>
     ${result.done.length ? `<details class="card soc-done"><summary>${plural(result.done.length, 'alerte traitée', 'alertes traitées')}</summary><ol class="soc-list">${result.done.map((a) => alertHtml(a, true)).join('')}</ol></details>` : ''}
     ${droppedHtml()}
     <p class="note">Sources : NVD, CISA KEV, FIRST EPSS, CERT-FR, Microsoft et Ubuntu. Les textes sont rédigés automatiquement : vérifiez le bulletin de l'éditeur avant d'agir. Les requêtes Splunk sont des modèles ; adaptez les index, les champs et les valeurs entre &lt; &gt;.</p>`;
@@ -5468,7 +5656,66 @@ function render() {
   $('#soc-sub').textContent = editing ? 'Décrivez votre infrastructure pour ne garder que les failles qui vous concernent'
     : `${plural(Object.keys(infra.techs).length + infra.others.length, 'technologie suivie', 'technologies suivies')}. Failles relevées le ${new Date(flux.generated_at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`;
   if (!editing) result = analyze(flux, infra);
+  if (!editing && focusId) { ui.filter = ''; ui.limit = Math.max(10, result.alerts.findIndex((a) => a.id === focusId) + 1); }
   $('#soc-body').innerHTML = editing ? formHtml() : resultHtml();
+  if (editing || !focusId) return;
+  const li = $(`#soc-list [data-id="${focusId}"]`);
+  focusId = null;
+  if (li) { li.tabIndex = -1; li.focus({ preventScroll: true }); li.scrollIntoView({ block: 'start' }); }
+}
+
+/* ------------------------------ Accueil ------------------------------ */
+
+const watchText = (w) => (w?.enabled ? `Les nouvelles alertes ${w.level === 'P2' ? 'P1 et P2' : 'P1'} sont envoyées à vos canaux.` : 'Aucune notification n\'est envoyée pour l\'instant.');
+
+async function socHome() {
+  const s = await ctx.api('/api/soc/summary').catch(() => null);
+  const home = $('#soc-home');
+  const invite = $('#soc-invite');
+  const badge = $('#nav-soc');
+  const urgent = s?.described ? s.counts.P1 : 0;
+  home.hidden = !s?.described;
+  invite.hidden = !s || s.described;
+  badge.hidden = !urgent;
+  badge.textContent = urgent;
+  badge.title = plural(urgent, 'alerte P1 à traiter', 'alertes P1 à traiter');
+  if (!s) return;
+  if (!s.described) {
+    invite.innerHTML = '<div><h2>Suivez les failles de votre infrastructure</h2><p>Cochez vos serveurs, équipements et logiciels : seules les failles qui les concernent seront classées et signalées.</p></div><a class="btn" href="#v=soc">Décrire mon infrastructure</a>';
+    return;
+  }
+  const rest = [['P2', s.counts.P2], ['P3', s.counts.P3]].filter(([, n]) => n).map(([p, n]) => `${n} ${p}`).join(' et ');
+  home.classList.toggle('urgent', urgent > 0);
+  home.innerHTML = `<header class="card-head row"><div><h2>${urgent ? `${plural(urgent, 'alerte urgente', 'alertes urgentes')} sur votre infrastructure` : 'Aucune alerte urgente sur votre infrastructure'}</h2>
+      <p class="muted">${rest ? `${urgent ? 'Ensuite' : 'À planifier'} : ${rest}. ` : ''}${watchText(s.watch)}${s.watch.enabled ? '' : ' <a href="#v=alerts">Être prévenu</a>'}</p></div>
+      <a class="btn" href="#v=soc">Ouvrir l'analyse SOC</a></header>
+    ${s.top.length ? `<ol class="soc-top">${s.top.map((a) => `<li><button type="button" data-soc="${a.id}"><span class="soc-top-p">${a.priority}</span>
+      <span><strong>${esc(a.title)}</strong><span class="cell-sub">${esc(a.id)}${a.exploited ? ', attaques constatées' : ''}</span></span>
+      <span class="soc-top-sla">${a.sla === 'Dès parution' ? 'Dès parution' : `Sous ${esc(a.sla)}`}</span></button></li>`).join('')}</ol>` : ''}`;
+}
+
+/* ------------------------------ Notifications (page Alertes) ------------------------------ */
+
+const SENT = { sent: 'envoyée', partial: 'envoyée en partie', failed: 'échec, nouvel essai prévu', no_channel: 'non envoyée, aucun canal actif' };
+
+async function socWatchCard(channels) {
+  const el = $('#soc-watch');
+  const s = await ctx.api('/api/soc/summary').catch(() => null);
+  if (!s) { el.innerHTML = '<h2>Alertes de l\'analyse SOC</h2><p class="muted">Le relevé des failles n\'a pas pu être lu.</p>'; return; }
+  const head = '<header class="card-head"><h2>Alertes de l\'analyse SOC</h2><p class="muted">Prévient quand une nouvelle faille urgente touche l\'infrastructure que vous avez décrite</p></header>';
+  if (!s.described) { el.innerHTML = `${head}<p>Décrivez d'abord votre infrastructure.</p><a class="btn" href="#v=soc">Décrire mon infrastructure</a>`; return; }
+  const w = s.watch;
+  // Sans serveur, un e-mail ne peut partir que d'un clic
+  const manual = (c) => globalThis.VEILLE_BACKEND && c.type === 'email';
+  el.innerHTML = `${head}<form id="watch-form" class="watch-form">
+      <label class="checkline"><input type="checkbox" name="enabled" ${w.enabled ? 'checked' : ''}> Envoyer les nouvelles alertes</label>
+      <label>Priorités<select name="level"><option value="P1">P1 seulement</option><option value="P2" ${w.level === 'P2' ? 'selected' : ''}>P1 et P2</option></select></label>
+      <fieldset><legend>Canaux</legend>${channels.map((c) => `<label class="checkline"><input type="checkbox" name="channel" value="${c.id}" data-active="${c.enabled}" ${manual(c) ? 'disabled' : w.channel_ids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}${manual(c) ? ' (pas d\'envoi automatique)' : c.enabled ? '' : ' (inactif)'}</label>`).join('') || '<p class="muted">Créez d\'abord un canal ci-dessus.</p>'}</fieldset>
+      <p class="form-error" role="alert"></p>
+      <button type="submit" class="btn primary">Enregistrer</button>
+    </form>
+    <p class="note">Le message contient le nom des produits concernés et leur version. Le relevé des failles est actualisé deux fois par jour${globalThis.VEILLE_BACKEND ? '. La surveillance fonctionne tant que l\'application est ouverte' : ''}.</p>
+    ${w.log.length ? `<h3>Derniers envois</h3><ul class="plain">${w.log.slice(0, 5).map((e) => `<li>${new Date(e.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}, ${plural(e.ids.length, 'alerte')} : ${e.ids.slice(0, 4).map(nvd).join(', ')}${e.ids.length > 4 ? '…' : ''}<span class="cell-sub">${esc(SENT[e.status] ?? e.status)}${e.channels.length ? ` à ${esc(e.channels.join(', '))}` : ''}${e.error ? ` (${esc(e.error)})` : ''}</span></li>`).join('')}</ul>` : ''}`;
 }
 
 async function loadSoc() {
@@ -5478,6 +5725,7 @@ async function loadSoc() {
     const d = await ctx.api('/api/soc');
     flux = d.flux;
     infra = cleanInfra(d.infra);
+    watch = d.watch;
     draft = infra ? null : cleanInfra({});
     render();
   } catch (err) { $('#soc-body').innerHTML = `<section class="card"><p>L'analyse n'a pas pu être chargée : ${esc(err.message)}</p></section>`; }
@@ -5487,6 +5735,7 @@ async function loadSoc() {
 
 async function store(next) {
   infra = cleanInfra((await ctx.api('/api/soc', { method: 'PUT', body: next })).infra);
+  socHome();
 }
 async function copy(text, message) {
   try { await navigator.clipboard.writeText(text); ctx.toast(message); } catch { ctx.toast('Copie refusée par le navigateur. Sélectionnez le texte à la main.'); }
@@ -5505,6 +5754,22 @@ function reportHtml() {
 function bindSoc(deps) {
   ctx = deps;
   const view = $('#view-soc');
+  $('#soc-home').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-soc]');
+    if (b) { focusId = b.dataset.soc; ctx.showView('soc'); }
+  });
+  $('#soc-watch').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const body = { enabled: f.enabled.checked, level: f.level.value, channel_ids: [...f.querySelectorAll('[name="channel"]:checked')].map((i) => Number(i.value)) };
+    try {
+      watch = await ctx.api('/api/soc/watch', { method: 'PUT', body });
+      $('.form-error', f).textContent = '';
+      const active = f.querySelector('[name="channel"][data-active="true"]:checked');
+      ctx.toast(!watch.enabled ? 'Notifications désactivées.' : active ? 'Notifications enregistrées pour les prochaines alertes.' : 'Réglage enregistré, mais rien ne partira : activez d\'abord un des canaux choisis.');
+      socHome();
+    } catch (err) { $('.form-error', f).textContent = err.message; }
+  });
   $('#soc-edit').addEventListener('click', () => { if (!infra) return; draft = cleanInfra(infra); render(); window.scrollTo({ top: 0 }); });
   $('#soc-copy').addEventListener('click', () => { if (result) copy(toMarkdown(result.alerts), 'Alertes copiées, prêtes à coller dans un ticket.'); });
   $('#soc-report').addEventListener('click', () => { if (result) ctx.openReport(reportHtml()); });
@@ -5558,7 +5823,7 @@ function bindSoc(deps) {
   });
 }
 
-return { loadSoc, bindSoc };
+return { socHome, socWatchCard, loadSoc, bindSoc };
 })();
 // ---- public/js/app.js
 __m["public/js/app.js"] = (() => {
@@ -5567,7 +5832,7 @@ const { ASSET_CSV_EXAMPLE } = __m["src/shared/model.js"];
 const { esc, hbars, hideTip, lineChart, stackedColumns, weatherIcon } = __m["public/js/charts.js"];
 const { bindPc, loadPc, pcStrip } = __m["public/js/pc.js"];
 const { bindNews, drawNews, loadNews } = __m["public/js/news.js"];
-const { bindSoc, loadSoc } = __m["public/js/soc.js"];
+const { bindSoc, loadSoc, socHome, socWatchCard } = __m["public/js/soc.js"];
 
 /* =====================================================================
    État, utilitaires
@@ -5708,6 +5973,7 @@ function showView(view) {
   if (state.view === 'pc') loadPc();
   if (state.view === 'news') loadNews();
   if (state.view === 'soc') loadSoc();
+  if (state.view === 'dashboard') socHome();
   if (state.view === 'dashboard' && state.dashboard) renderCharts(state.dashboard);
   writeHash();
 }
@@ -6394,6 +6660,7 @@ async function loadAlerts() {
     $('#alerts-summary').textContent = `${alerts.events.length} alerte(s) récente(s) · ${alerts.pending_digest} en attente du digest · dernier digest : ${alerts.last_digest ? fmtDate(alerts.last_digest) : 'jamais'}`;
     $('#btn-digest').textContent = `Envoyer le digest (${alerts.pending_digest})`;
     updatePendingBadge(alerts.pending_digest);
+    socWatchCard(channels);
     $('#alerts-table').innerHTML = `<thead><tr><th>Date</th><th>Règle</th><th>CVE</th><th>Niveau</th><th>Raisons</th><th>Mode</th><th>Diffusion</th></tr></thead>
       <tbody>${alerts.events.map((e) => `<tr class="clickable" data-cve="${esc(e.cve_id)}">
         <td>${fmtDateTime(e.created_at)}</td><td>${esc(e.rule_name)}</td>
@@ -6465,7 +6732,7 @@ function bindAlerts() {
     e.target.disabled = true;
     try {
       const r = await api('/api/alerts/evaluate', { method: 'POST', body: {} });
-      toast(r.created ? `${r.created} nouvelle(s) alerte(s) : ${r.realtime} en temps réel, ${r.digest} pour le digest` : 'Aucune nouvelle alerte (déjà notifiées ou aucune correspondance).');
+      toast(r.created || r.soc ? `${r.created + r.soc} nouvelle(s) alerte(s) : ${r.realtime} en temps réel, ${r.digest} pour le digest, ${r.soc} de l'analyse SOC` : 'Aucune nouvelle alerte (déjà notifiées ou aucune correspondance).');
       loadAlerts();
     } catch (err) { toast(err.message); }
     e.target.disabled = false;
@@ -6820,7 +7087,7 @@ async function init() {
   $('#nav-pc').hidden = !globalThis.VEILLE_BACKEND;
   bindPc({ api, toast, openAsset, refreshAll: async () => { await loadMeta(); buildFilterControls(); syncFormFromState(); refresh(); } });
   bindNews({ api, toast, openDrawer, openReport: showReport, getAssets: () => state.meta.assets });
-  bindSoc({ api, toast, openReport: showReport, getAssets: () => state.meta.assets, isDemo: () => Boolean(state.meta.demo) });
+  bindSoc({ api, toast, openReport: showReport, getAssets: () => state.meta.assets, isDemo: () => Boolean(state.meta.demo), showView });
   $('#drawer-backdrop').addEventListener('click', closeDetail);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').hidden && !$('dialog[open]')) closeDetail(); });
   window.addEventListener('hashchange', () => { applyHash(); refresh(); });
@@ -6841,6 +7108,8 @@ async function init() {
     if (pc.agent && !pc.scan) showView('pc');
   }
   await refresh();
+  if (state.view !== 'dashboard') socHome(); // pastille du menu
+  setInterval(socHome, 30 * 60000);
   setTimeout(follow, 8000);
 }
 

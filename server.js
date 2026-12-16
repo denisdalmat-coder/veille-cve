@@ -8,13 +8,14 @@ import {
 } from './src/repository.js';
 import { HttpError, dashboardFor, exportCsv, listPage } from './src/shared/model.js';
 import {
-  digestTick, evaluateRules, listAlertEvents, listChannels, listRules, publicChannel, saveChannel, saveRule, sendDigest, testChannel,
+  digestTick, evaluateRules, listAlertEvents, listChannels, listRules, publicChannel, saveChannel, saveRule, sendDigest, sendTo, testChannel,
 } from './src/alerts/engine.js';
 import { SOURCES, runSync, syncState } from './src/ingest/sync.js';
 import { isEmpty, seedDemo } from './src/seed.js';
 import { DEFAULT_SLA_DAYS } from './src/shared/scoring.js';
 import { NEWS_URL, isNews, newest } from './src/shared/news.js';
 import { SOC_URL, cleanInfra, isSoc } from './src/shared/soc.js';
+import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from './src/shared/soc-watch.js';
 
 const db = openDb(config.dbPath);
 if (isEmpty(db)) {
@@ -112,9 +113,9 @@ route('GET', '/api/news', async () => {
 let fluxCache = null;
 let fluxAt = 0;
 /** Failles récentes à croiser avec l'infrastructure décrite ; celle-ci reste dans la base du serveur. */
-route('GET', '/api/soc', async () => {
+async function loadFlux({ online = true } = {}) {
   if (!fluxCache) { try { fluxCache = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'flux-soc.json'), 'utf8')); } catch { /* pas de relevé local */ } }
-  if (Date.now() - fluxAt > 3600000) {
+  if (online && Date.now() - fluxAt > 3600000) {
     fluxAt = Date.now() - 3300000;
     try {
       const res = await fetch(SOC_URL, { signal: AbortSignal.timeout(15000) });
@@ -123,13 +124,35 @@ route('GET', '/api/soc', async () => {
     } catch { /* hors connexion : dernier relevé connu */ }
   }
   if (!isSoc(fluxCache)) throw new HttpError(503, 'aucun relevé disponible, vérifiez la connexion Internet');
-  return { flux: fluxCache, infra: cleanInfra(getSetting(db, 'soc_infra')) };
-});
+  return fluxCache;
+}
+const socInfra = () => cleanInfra(getSetting(db, 'soc_infra'));
+const socWatch = () => cleanWatch(getSetting(db, 'soc_watch'));
+const setWatch = (w) => setSetting(db, 'soc_watch', w);
+let watching = null;
+/** Compare le dernier relevé au précédent et prévient les canaux choisis. Un seul passage à la fois. */
+function checkSoc() {
+  watching ??= (async () => {
+    if (!socInfra()) return { created: 0 };
+    const flux = await loadFlux();
+    return runWatch({ flux, infra: socInfra(), load: socWatch, store: setWatch, send: (ids, events) => sendTo(db, ids, events) });
+  })().finally(() => { watching = null; });
+  return watching;
+}
+route('GET', '/api/soc', async () => ({ flux: await loadFlux(), infra: socInfra(), watch: publicWatch(socWatch()) }));
 route('PUT', '/api/soc', async ({ req }) => {
   const infra = cleanInfra(await readJson(req));
   if (!infra) throw new HttpError(400, 'Description invalide');
+  const flux = await loadFlux({ online: false }).catch(() => null);
+  if (flux) setWatch(rebase(flux, socInfra(), infra, socWatch()));
   setSetting(db, 'soc_infra', infra);
   return { infra };
+});
+route('GET', '/api/soc/summary', async () => socSummary(await loadFlux(), socInfra(), socWatch()));
+route('PUT', '/api/soc/watch', async ({ req }) => {
+  const w = saveWatch(socWatch(), await readJson(req), listChannels(db));
+  setWatch(w);
+  return publicWatch(w);
 });
 route('GET', '/api/dashboard', ({ url }) => dashboardFor(loadEnriched(db), loadAssets(db), url.searchParams));
 
@@ -189,6 +212,7 @@ route('PUT', '/api/channels/:id', async ({ params, req }) => ({ id: saveChannel(
 route('DELETE', '/api/channels/:id', ({ params }) => {
   const id = Number(params.id);
   if (!db.prepare('DELETE FROM channel WHERE id = ?').run(id).changes) throw new HttpError(404, 'Canal inconnu');
+  setWatch(dropChannel(socWatch(), id));
   for (const r of listRules(db)) {
     if (r.channel_ids.includes(id)) db.prepare('UPDATE alert_rule SET channel_ids = ? WHERE id = ?').run(JSON.stringify(r.channel_ids.filter((c) => c !== id)), r.id);
   }
@@ -200,7 +224,10 @@ route('GET', '/api/alerts', ({ url }) => {
   const events = listAlertEvents(db, Math.min(Number(url.searchParams.get('limit')) || 200, 1000));
   return { pending_digest: db.prepare(`SELECT COUNT(*) AS n FROM alert_event WHERE status = 'pending_digest'`).get().n, last_digest: getSetting(db, 'last_digest_date'), events };
 });
-route('POST', '/api/alerts/evaluate', async () => evaluateRules(db, { items: refreshPriorities(db) }));
+route('POST', '/api/alerts/evaluate', async () => {
+  const r = await evaluateRules(db, { items: refreshPriorities(db) });
+  return { ...r, soc: (await checkSoc().catch(() => ({ created: 0 }))).created };
+});
 route('POST', '/api/alerts/digest', () => sendDigest(db));
 
 route('GET', '/api/sources', () => ({
@@ -282,6 +309,9 @@ if (config.autoSync) {
   const tick = () => runSync(db).catch((e) => console.error('[sync]', e));
   setTimeout(tick, 5_000).unref();
   setInterval(tick, config.syncIntervalMin * 60_000).unref();
+  const watch = () => checkSoc().catch((e) => console.error('[soc]', e));
+  setTimeout(watch, 15_000).unref();
+  setInterval(watch, 30 * 60_000).unref();
 }
 
 for (const sig of ['SIGINT', 'SIGTERM']) {

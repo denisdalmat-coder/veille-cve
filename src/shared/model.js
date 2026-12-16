@@ -593,7 +593,7 @@ export function formatMessage(events, { kind = 'realtime', baseUrl = '' } = {}) 
     : kind === 'digest'
       ? `Digest quotidien veille CVE : ${events.length} alerte(s), priorité max ${worst}/100`
       : `${events.length} nouvelles alertes CVE (priorité max ${worst}/100)`;
-  const link = (e) => (baseUrl ? `${baseUrl}#cve=${encodeURIComponent(e.cve_id)}` : `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(e.cve_id)}`);
+  const link = (e) => (baseUrl ? e.soc ? `${baseUrl}#v=soc` : `${baseUrl}#cve=${encodeURIComponent(e.cve_id)}` : `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(e.cve_id)}`);
 
   const text = [head, '', ...events.map((e) => [
     eventLine(e),

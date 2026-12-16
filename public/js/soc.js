@@ -13,7 +13,9 @@ const nvd = (id) => link(`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(
 const LEVEL = { P1: 'critical', P2: 'high', P3: 'medium' };
 const PARTS = [['exploit', 'Exploitation', 40], ['impact', 'Importance de l\'actif', 25], ['exposure', 'Exposition réseau', 20], ['residual', 'Protections manquantes', 15]];
 
-let ctx = null; // { api, toast, openReport, getAssets, isDemo }
+let ctx = null; // { api, toast, openReport, getAssets, isDemo, showView }
+let watch = null; // réglages de notification
+let focusId = null; // alerte à montrer, choisie depuis l'accueil
 let flux = null;
 let infra = null;
 let draft = null; // infrastructure en cours de saisie ; null quand les alertes sont affichées
@@ -108,6 +110,7 @@ function resultHtml() {
   return `${age >= 3 ? `<p class="stale" role="status"><strong>Ces données ont ${plural(age, 'jour')}.</strong> La collecte quotidienne n'a pas pu être lue ; le dernier relevé disponible est utilisé.</p>` : ''}
     <div class="soc-counts" role="group" aria-label="Filtrer par priorité">${Object.entries(PRIORITIES).map(([p, { label, min }]) => `<button type="button" class="soc-count" data-filter="${p}" aria-pressed="${ui.filter === p}"><span><i class="dot ${LEVEL[p]}"></i> ${p}, ${label.toLowerCase()}</span><strong>${count(p)}</strong><small>score de ${min} ou plus</small></button>`).join('')}</div>
     <div id="soc-list">${listHtml()}</div>
+    <p class="soc-watch-line">${watchText(watch)} <a href="#v=alerts">${watch?.enabled ? 'Modifier' : 'Être prévenu des nouvelles alertes'}</a></p>
     ${result.done.length ? `<details class="card soc-done"><summary>${plural(result.done.length, 'alerte traitée', 'alertes traitées')}</summary><ol class="soc-list">${result.done.map((a) => alertHtml(a, true)).join('')}</ol></details>` : ''}
     ${droppedHtml()}
     <p class="note">Sources : NVD, CISA KEV, FIRST EPSS, CERT-FR, Microsoft et Ubuntu. Les textes sont rédigés automatiquement : vérifiez le bulletin de l'éditeur avant d'agir. Les requêtes Splunk sont des modèles ; adaptez les index, les champs et les valeurs entre &lt; &gt;.</p>`;
@@ -121,7 +124,66 @@ function render() {
   $('#soc-sub').textContent = editing ? 'Décrivez votre infrastructure pour ne garder que les failles qui vous concernent'
     : `${plural(Object.keys(infra.techs).length + infra.others.length, 'technologie suivie', 'technologies suivies')}. Failles relevées le ${new Date(flux.generated_at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`;
   if (!editing) result = analyze(flux, infra);
+  if (!editing && focusId) { ui.filter = ''; ui.limit = Math.max(10, result.alerts.findIndex((a) => a.id === focusId) + 1); }
   $('#soc-body').innerHTML = editing ? formHtml() : resultHtml();
+  if (editing || !focusId) return;
+  const li = $(`#soc-list [data-id="${focusId}"]`);
+  focusId = null;
+  if (li) { li.tabIndex = -1; li.focus({ preventScroll: true }); li.scrollIntoView({ block: 'start' }); }
+}
+
+/* ------------------------------ Accueil ------------------------------ */
+
+const watchText = (w) => (w?.enabled ? `Les nouvelles alertes ${w.level === 'P2' ? 'P1 et P2' : 'P1'} sont envoyées à vos canaux.` : 'Aucune notification n\'est envoyée pour l\'instant.');
+
+export async function socHome() {
+  const s = await ctx.api('/api/soc/summary').catch(() => null);
+  const home = $('#soc-home');
+  const invite = $('#soc-invite');
+  const badge = $('#nav-soc');
+  const urgent = s?.described ? s.counts.P1 : 0;
+  home.hidden = !s?.described;
+  invite.hidden = !s || s.described;
+  badge.hidden = !urgent;
+  badge.textContent = urgent;
+  badge.title = plural(urgent, 'alerte P1 à traiter', 'alertes P1 à traiter');
+  if (!s) return;
+  if (!s.described) {
+    invite.innerHTML = '<div><h2>Suivez les failles de votre infrastructure</h2><p>Cochez vos serveurs, équipements et logiciels : seules les failles qui les concernent seront classées et signalées.</p></div><a class="btn" href="#v=soc">Décrire mon infrastructure</a>';
+    return;
+  }
+  const rest = [['P2', s.counts.P2], ['P3', s.counts.P3]].filter(([, n]) => n).map(([p, n]) => `${n} ${p}`).join(' et ');
+  home.classList.toggle('urgent', urgent > 0);
+  home.innerHTML = `<header class="card-head row"><div><h2>${urgent ? `${plural(urgent, 'alerte urgente', 'alertes urgentes')} sur votre infrastructure` : 'Aucune alerte urgente sur votre infrastructure'}</h2>
+      <p class="muted">${rest ? `${urgent ? 'Ensuite' : 'À planifier'} : ${rest}. ` : ''}${watchText(s.watch)}${s.watch.enabled ? '' : ' <a href="#v=alerts">Être prévenu</a>'}</p></div>
+      <a class="btn" href="#v=soc">Ouvrir l'analyse SOC</a></header>
+    ${s.top.length ? `<ol class="soc-top">${s.top.map((a) => `<li><button type="button" data-soc="${a.id}"><span class="soc-top-p">${a.priority}</span>
+      <span><strong>${esc(a.title)}</strong><span class="cell-sub">${esc(a.id)}${a.exploited ? ', attaques constatées' : ''}</span></span>
+      <span class="soc-top-sla">${a.sla === 'Dès parution' ? 'Dès parution' : `Sous ${esc(a.sla)}`}</span></button></li>`).join('')}</ol>` : ''}`;
+}
+
+/* ------------------------------ Notifications (page Alertes) ------------------------------ */
+
+const SENT = { sent: 'envoyée', partial: 'envoyée en partie', failed: 'échec, nouvel essai prévu', no_channel: 'non envoyée, aucun canal actif' };
+
+export async function socWatchCard(channels) {
+  const el = $('#soc-watch');
+  const s = await ctx.api('/api/soc/summary').catch(() => null);
+  if (!s) { el.innerHTML = '<h2>Alertes de l\'analyse SOC</h2><p class="muted">Le relevé des failles n\'a pas pu être lu.</p>'; return; }
+  const head = '<header class="card-head"><h2>Alertes de l\'analyse SOC</h2><p class="muted">Prévient quand une nouvelle faille urgente touche l\'infrastructure que vous avez décrite</p></header>';
+  if (!s.described) { el.innerHTML = `${head}<p>Décrivez d'abord votre infrastructure.</p><a class="btn" href="#v=soc">Décrire mon infrastructure</a>`; return; }
+  const w = s.watch;
+  // Sans serveur, un e-mail ne peut partir que d'un clic
+  const manual = (c) => globalThis.VEILLE_BACKEND && c.type === 'email';
+  el.innerHTML = `${head}<form id="watch-form" class="watch-form">
+      <label class="checkline"><input type="checkbox" name="enabled" ${w.enabled ? 'checked' : ''}> Envoyer les nouvelles alertes</label>
+      <label>Priorités<select name="level"><option value="P1">P1 seulement</option><option value="P2" ${w.level === 'P2' ? 'selected' : ''}>P1 et P2</option></select></label>
+      <fieldset><legend>Canaux</legend>${channels.map((c) => `<label class="checkline"><input type="checkbox" name="channel" value="${c.id}" data-active="${c.enabled}" ${manual(c) ? 'disabled' : w.channel_ids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}${manual(c) ? ' (pas d\'envoi automatique)' : c.enabled ? '' : ' (inactif)'}</label>`).join('') || '<p class="muted">Créez d\'abord un canal ci-dessus.</p>'}</fieldset>
+      <p class="form-error" role="alert"></p>
+      <button type="submit" class="btn primary">Enregistrer</button>
+    </form>
+    <p class="note">Le message contient le nom des produits concernés et leur version. Le relevé des failles est actualisé deux fois par jour${globalThis.VEILLE_BACKEND ? '. La surveillance fonctionne tant que l\'application est ouverte' : ''}.</p>
+    ${w.log.length ? `<h3>Derniers envois</h3><ul class="plain">${w.log.slice(0, 5).map((e) => `<li>${new Date(e.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}, ${plural(e.ids.length, 'alerte')} : ${e.ids.slice(0, 4).map(nvd).join(', ')}${e.ids.length > 4 ? '…' : ''}<span class="cell-sub">${esc(SENT[e.status] ?? e.status)}${e.channels.length ? ` à ${esc(e.channels.join(', '))}` : ''}${e.error ? ` (${esc(e.error)})` : ''}</span></li>`).join('')}</ul>` : ''}`;
 }
 
 export async function loadSoc() {
@@ -131,6 +193,7 @@ export async function loadSoc() {
     const d = await ctx.api('/api/soc');
     flux = d.flux;
     infra = cleanInfra(d.infra);
+    watch = d.watch;
     draft = infra ? null : cleanInfra({});
     render();
   } catch (err) { $('#soc-body').innerHTML = `<section class="card"><p>L'analyse n'a pas pu être chargée : ${esc(err.message)}</p></section>`; }
@@ -140,6 +203,7 @@ export async function loadSoc() {
 
 async function store(next) {
   infra = cleanInfra((await ctx.api('/api/soc', { method: 'PUT', body: next })).infra);
+  socHome();
 }
 async function copy(text, message) {
   try { await navigator.clipboard.writeText(text); ctx.toast(message); } catch { ctx.toast('Copie refusée par le navigateur. Sélectionnez le texte à la main.'); }
@@ -158,6 +222,22 @@ function reportHtml() {
 export function bindSoc(deps) {
   ctx = deps;
   const view = $('#view-soc');
+  $('#soc-home').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-soc]');
+    if (b) { focusId = b.dataset.soc; ctx.showView('soc'); }
+  });
+  $('#soc-watch').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const body = { enabled: f.enabled.checked, level: f.level.value, channel_ids: [...f.querySelectorAll('[name="channel"]:checked')].map((i) => Number(i.value)) };
+    try {
+      watch = await ctx.api('/api/soc/watch', { method: 'PUT', body });
+      $('.form-error', f).textContent = '';
+      const active = f.querySelector('[name="channel"][data-active="true"]:checked');
+      ctx.toast(!watch.enabled ? 'Notifications désactivées.' : active ? 'Notifications enregistrées pour les prochaines alertes.' : 'Réglage enregistré, mais rien ne partira : activez d\'abord un des canaux choisis.');
+      socHome();
+    } catch (err) { $('.form-error', f).textContent = err.message; }
+  });
   $('#soc-edit').addEventListener('click', () => { if (!infra) return; draft = cleanInfra(infra); render(); window.scrollTo({ top: 0 }); });
   $('#soc-copy').addEventListener('click', () => { if (result) copy(toMarkdown(result.alerts), 'Alertes copiées, prêtes à coller dans un ticket.'); });
   $('#soc-report').addEventListener('click', () => { if (result) ctx.openReport(reportHtml()); });

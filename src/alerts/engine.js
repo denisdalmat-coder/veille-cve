@@ -111,6 +111,9 @@ export async function evaluateRules(db, { items = loadEnriched(db) } = {}) {
   return stats;
 }
 
+/** Diffusion directe, sans règle : utilisée par la surveillance SOC. */
+export const sendTo = (db, ids, events) => dispatch(new Map(listChannels(db).map((c) => [c.id, c])), ids, events, 'realtime');
+
 /** Envoie le digest : toutes les alertes en attente, regroupées par canal. */
 export async function sendDigest(db) {
   const pending = db.prepare(`

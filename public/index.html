@@ -18,7 +18,7 @@
     <nav class="nav" aria-label="Sections">
       <a href="#v=dashboard" data-view="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Accueil</span></a>
       <a href="#v=news" data-view="news"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9s.5-6 3.5-9"/></svg><span>Actualité</span></a>
-      <a href="#v=soc" data-view="soc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.6-8 9-4.800-1.400-8-4.500-8-9V6z"/><path d="M12 8v5M12 16v.01"/></svg><span>Analyse SOC</span></a>
+      <a href="#v=soc" data-view="soc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.6-8 9-4.800-1.400-8-4.500-8-9V6z"/><path d="M12 8v5M12 16v.01"/></svg><span>Analyse SOC</span><span class="count" id="nav-soc" hidden></span></a>
       <a href="#v=pc" data-view="pc" id="nav-pc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg><span>Mon PC</span></a>
       <a href="#v=list" data-view="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Vulnérabilités</span></a>
       <a href="#v=alerts" data-view="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span>Alertes</span><span class="count" id="nav-pending" hidden></span></a>
@@ -52,6 +52,8 @@
         </div>
       </div>
 
+      <section class="card soc-home" id="soc-home" hidden></section>
+
       <div class="overview">
         <article class="sky" id="weather" aria-live="polite"></article>
         <section class="card first-card">
@@ -62,6 +64,7 @@
 
       <div class="kpis" id="kpis"></div>
 
+      <section class="pc-strip" id="soc-invite" hidden></section>
       <section class="pc-strip" id="pc-strip" hidden></section>
 
       <section class="card">
@@ -276,6 +279,7 @@
           <div id="channels"></div>
         </section>
       </div>
+      <section class="card" id="soc-watch"></section>
       <section class="card">
         <header class="card-head row">
           <div>
@@ -404,6 +408,7 @@
       </table>
       <p><strong>Priorités :</strong> P1 à partir de 80 (24 à 48 h), P2 à partir de 60 (7 jours), P3 à partir de 40 (30 jours). Une faille exploitée, sans compte et sur un actif accessible depuis Internet est toujours P1. Cette pondération est propre à l'application : ce n'est pas une formule officielle de Splunk.</p>
       <p>Une faille est écartée pour sa version seulement si vous avez indiqué une version et que l'éditeur publie des plages précises. Pour Windows et les autres produits Microsoft corrigés par numéro KB, l'application ne sait pas si le correctif est déjà installé.</p>
+      <p><strong>Notifications :</strong> une alerte est envoyée une seule fois, quand elle apparaît ou quand sa priorité monte. Ce qui s'affiche au moment où vous décrivez ou modifiez votre infrastructure n'est pas envoyé. Si tous les envois échouent, l'application réessaie toutes les 30 minutes.</p>
 
       <h2>6. Sources et fréquences</h2>
       <table class="data-table">

@@ -5,7 +5,7 @@ import { ASSET_CSV_EXAMPLE } from '/shared/model.js';
 import { esc, hbars, hideTip, lineChart, stackedColumns, weatherIcon } from './charts.js';
 import { bindPc, loadPc, pcStrip } from './pc.js';
 import { bindNews, drawNews, loadNews } from './news.js';
-import { bindSoc, loadSoc } from './soc.js';
+import { bindSoc, loadSoc, socHome, socWatchCard } from './soc.js';
 
 /* =====================================================================
    État, utilitaires
@@ -146,6 +146,7 @@ function showView(view) {
   if (state.view === 'pc') loadPc();
   if (state.view === 'news') loadNews();
   if (state.view === 'soc') loadSoc();
+  if (state.view === 'dashboard') socHome();
   if (state.view === 'dashboard' && state.dashboard) renderCharts(state.dashboard);
   writeHash();
 }
@@ -832,6 +833,7 @@ async function loadAlerts() {
     $('#alerts-summary').textContent = `${alerts.events.length} alerte(s) récente(s) · ${alerts.pending_digest} en attente du digest · dernier digest : ${alerts.last_digest ? fmtDate(alerts.last_digest) : 'jamais'}`;
     $('#btn-digest').textContent = `Envoyer le digest (${alerts.pending_digest})`;
     updatePendingBadge(alerts.pending_digest);
+    socWatchCard(channels);
     $('#alerts-table').innerHTML = `<thead><tr><th>Date</th><th>Règle</th><th>CVE</th><th>Niveau</th><th>Raisons</th><th>Mode</th><th>Diffusion</th></tr></thead>
       <tbody>${alerts.events.map((e) => `<tr class="clickable" data-cve="${esc(e.cve_id)}">
         <td>${fmtDateTime(e.created_at)}</td><td>${esc(e.rule_name)}</td>
@@ -903,7 +905,7 @@ function bindAlerts() {
     e.target.disabled = true;
     try {
       const r = await api('/api/alerts/evaluate', { method: 'POST', body: {} });
-      toast(r.created ? `${r.created} nouvelle(s) alerte(s) : ${r.realtime} en temps réel, ${r.digest} pour le digest` : 'Aucune nouvelle alerte (déjà notifiées ou aucune correspondance).');
+      toast(r.created || r.soc ? `${r.created + r.soc} nouvelle(s) alerte(s) : ${r.realtime} en temps réel, ${r.digest} pour le digest, ${r.soc} de l'analyse SOC` : 'Aucune nouvelle alerte (déjà notifiées ou aucune correspondance).');
       loadAlerts();
     } catch (err) { toast(err.message); }
     e.target.disabled = false;
@@ -1258,7 +1260,7 @@ async function init() {
   $('#nav-pc').hidden = !globalThis.VEILLE_BACKEND;
   bindPc({ api, toast, openAsset, refreshAll: async () => { await loadMeta(); buildFilterControls(); syncFormFromState(); refresh(); } });
   bindNews({ api, toast, openDrawer, openReport: showReport, getAssets: () => state.meta.assets });
-  bindSoc({ api, toast, openReport: showReport, getAssets: () => state.meta.assets, isDemo: () => Boolean(state.meta.demo) });
+  bindSoc({ api, toast, openReport: showReport, getAssets: () => state.meta.assets, isDemo: () => Boolean(state.meta.demo), showView });
   $('#drawer-backdrop').addEventListener('click', closeDetail);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').hidden && !$('dialog[open]')) closeDetail(); });
   window.addEventListener('hashchange', () => { applyHash(); refresh(); });
@@ -1279,6 +1281,8 @@ async function init() {
     if (pc.agent && !pc.scan) showView('pc');
   }
   await refresh();
+  if (state.view !== 'dashboard') socHome(); // pastille du menu
+  setInterval(socHome, 30 * 60000);
   setTimeout(follow, 8000);
 }
 
