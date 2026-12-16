@@ -498,6 +498,11 @@ function groupAssets(hits) {
   return [...groups.values()];
 }
 
+/** Une machine telle qu'elle est déclarée : si elle change, ce n'est plus la même pour la comparaison entre deux visites. */
+export const unitSig = (u) => [u.key, u.name ?? '', u.version ?? '', u.crit, u.exp].join('|');
+/** Machines qui justifient la priorité d'une faille. */
+const unitsOf = (hits, priority) => [...new Set(hits.filter((h) => priorityOf(h.score.total) === priority).map(unitSig))];
+
 /** Un même correctif règle plusieurs failles : une seule alerte, portée par la plus grave. */
 function groupAlerts(alerts) {
   const groups = new Map();
@@ -505,7 +510,7 @@ function groupAlerts(alerts) {
     const same = (g) => a.fix.product && g.fix.product === a.fix.product;
     // Jamais l'inverse : une alerte urgente ne doit pas réclamer une version plus récente, peut-être pas encore sortie
     const g = groups.get(a.fix.key) ?? [...groups.values()].find((x) => same(x) && covers(x.fix.ranges, a.fix.ranges));
-    if (g) g.also.push({ id: a.c.id, priority: a.priority, exploited: isExploited(a.c) });
+    if (g) g.also.push({ id: a.c.id, priority: a.priority, exploited: isExploited(a.c), units: unitsOf(a.hits, a.priority) });
     else groups.set(a.fix.key, { ...a, also: [] });
   }
   return [...groups.values()].map(({ c, hits, score, priority, fix, also }) => {
@@ -513,7 +518,7 @@ function groupAlerts(alerts) {
     const action = actionOf(c, hits, score, priority, fix);
     return {
       id: c.id, priority, score, title: titleOf(c, hits[0]), cvss: c.cvss, epss: c.epss, kev: c.kev, exploited: isExploited(c), fr: c.fr, text: c.text, ref: c.ref, published: c.published, also,
-      assets: groupAssets(hits),
+      assets: groupAssets(hits), units: unitsOf(hits, priority),
       analysis: analysisOf(c, hits, score), action: action.text, sla: action.sla, hunt: huntText, spl,
     };
   });

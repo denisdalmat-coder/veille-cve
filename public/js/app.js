@@ -5,7 +5,8 @@ import { ASSET_CSV_EXAMPLE } from '/shared/model.js';
 import { esc, hbars, hideTip, lineChart, stackedColumns, weatherIcon } from './charts.js';
 import { bindPc, loadPc, pcStrip } from './pc.js';
 import { bindNews, drawNews, loadNews } from './news.js';
-import { bindSoc, editInfra, loadSoc, socHome, socWatchCard } from './soc.js';
+import { bindSoc, editInfra, loadSoc, openAlert, socHome, socWatchCard } from './soc.js';
+import { bindVisit, forgetVisit, visitHome } from './visit.js';
 
 /* =====================================================================
    État, utilitaires
@@ -146,7 +147,7 @@ function showView(view) {
   if (state.view === 'pc') loadPc();
   if (state.view === 'news') loadNews();
   if (state.view === 'soc') loadSoc();
-  if (state.view === 'dashboard') socHome();
+  if (state.view === 'dashboard') { socHome(); if (state.dashboard) visitHome(); }
   if (state.view === 'dashboard' && state.dashboard) renderCharts(state.dashboard);
   writeHash();
 }
@@ -284,6 +285,7 @@ async function refresh() {
     $('#scope-note').textContent = scope ? `Périmètre affiché : ${scope}` : new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     $('#scope-clear').hidden = !scope;
     if (state.meta.mode === 'local') pcStrip();
+    visitHome();
   } catch (err) {
     toast(`Chargement impossible : ${err.message}`);
   }
@@ -1173,6 +1175,7 @@ function bindSources() {
     try { data = JSON.parse(text); } catch { throw new Error('Fichier illisible : JSON attendu.'); }
     if (!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')) return;
     const r = await api('/api/restore', { method: 'POST', body: data });
+    forgetVisit();
     await reloadAll();
     toast(`Sauvegarde restaurée : ${r.restored} CVE suivies.`);
   });
@@ -1181,7 +1184,7 @@ function bindSources() {
     ['#btn-demo', 'demo', 'Effacer toutes vos données et recharger le jeu de démonstration ?'],
   ]) {
     $(btn).addEventListener('click', () => {
-      if (confirm(question)) run(async () => { await api('/api/reset', { method: 'POST', body: { mode } }); await reloadAll(); toast('Données réinitialisées.'); });
+      if (confirm(question)) run(async () => { await api('/api/reset', { method: 'POST', body: { mode } }); forgetVisit(); await reloadAll(); toast('Données réinitialisées.'); });
     });
   }
   $('#assets-table').addEventListener('click', (e) => {
@@ -1278,6 +1281,7 @@ async function init() {
     api, toast, openReport: showReport, showView, refreshAll,
     onUrgent: (n) => { if (n === state.socUrgent) return; state.socUrgent = n; if (state.dashboard) renderWeather(state.dashboard.weather); },
   });
+  bindVisit({ api, toast, openCve: openDetail, openAlert, isHome: () => state.view === 'dashboard', ready: () => !state.meta.blank && !state.filters.perimeter });
   $('#welcome-icon').innerHTML = weatherIcon('unknown');
   const demo = async (e, method, done) => {
     e.target.disabled = true;

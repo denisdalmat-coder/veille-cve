@@ -603,6 +603,14 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .soc-count strong { font: 600 36px/1.15 var(--display); }
 .soc-count small { font-size: 14px; color: var(--text-2); }
 .soc-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 14px; }
+/* Depuis la dernière visite */
+.visit .soc-top button { grid-template-columns: 92px minmax(0, 1fr) auto; }
+.visit > .link { margin-top: 12px; }
+.visit.quiet { padding: 12px 22px; }
+.visit.quiet p { margin: 0; }
+.visit-kind { font-weight: 650; }
+.visit-kind.worse { color: var(--bad-text); }
+.visit-level { font-weight: 600; white-space: nowrap; }
 .soc-home.urgent { border-left: 5px solid var(--tier-critical); }
 .soc-home .card-head:last-child { margin-bottom: 0; }
 .soc-top { list-style: none; margin: 0; padding: 0; }

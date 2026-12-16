@@ -17,6 +17,7 @@ import { NEWS_URL, isNews, newest } from './src/shared/news.js';
 import { SOC_URL, cleanInfra, isSoc } from './src/shared/soc.js';
 import { applyRows, infraOf, legacyRows, rowsOf } from './src/shared/infra.js';
 import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from './src/shared/soc-watch.js';
+import { visitState } from './src/shared/visit.js';
 
 const db = openDb(config.dbPath);
 if (!initDb(db)) refreshPriorities(db);
@@ -196,6 +197,8 @@ route('PUT', '/api/soc/done', async ({ req }) => {
   return { infra: socInfra() };
 });
 route('GET', '/api/soc/summary', async () => socSummary(await loadFlux(), socInfra(), socWatch()));
+/** État comparé par l'accueil à la visite précédente. */
+route('GET', '/api/visit', async () => visitState({ items: loadEnriched(db), assets: loadAssets(db), keywords: getSetting(db, 'watch_keywords'), demo: getSetting(db, 'demo'), flux: await loadFlux().catch(() => null), infra: socInfra() }));
 route('PUT', '/api/soc/watch', async ({ req }) => {
   const w = saveWatch(socWatch(), await readJson(req), listChannels(db));
   setWatch(w);

@@ -21,6 +21,7 @@ import { NEWS_URL, isNews, newest } from '/shared/news.js';
 import { SOC_URL, cleanInfra, isSoc } from '/shared/soc.js';
 import { applyRows, infraOf, legacyRows, rowsOf } from '/shared/infra.js';
 import { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } from '/shared/soc-watch.js';
+import { visitState } from '/shared/visit.js';
 import { deliver } from './notify.js';
 
 const KEY = 'veille-cve:v1';
@@ -815,6 +816,8 @@ route('PUT', '/api/soc/done', ({ body }) => {
   return { infra: socInfra() };
 });
 route('GET', '/api/soc/summary', async () => socSummary(await loadFlux(), socInfra(), socWatch()));
+/** État comparé par l'accueil à la visite précédente. */
+route('GET', '/api/visit', async () => visitState({ items: enriched(), assets: db.assets, keywords: db.settings.watch_keywords, demo: db.settings.demo, flux: await loadFlux().catch(() => null), infra: socInfra() }));
 route('PUT', '/api/soc/watch', ({ body }) => {
   const w = saveWatch(socWatch(), body, db.channels);
   setWatch(w);

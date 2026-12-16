@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tgn8aEhfiRZD3hVi8hTPKu51SbqbTcufLyw6f1eGf7g='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MeSu1llTYm0leTNFTQXkiLoSocG88lkYGuLjKYB5hHk='; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Veille CVE, météo des menaces</title>
@@ -613,6 +613,14 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .soc-count strong { font: 600 36px/1.15 var(--display); }
 .soc-count small { font-size: 14px; color: var(--text-2); }
 .soc-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 14px; }
+/* Depuis la dernière visite */
+.visit .soc-top button { grid-template-columns: 92px minmax(0, 1fr) auto; }
+.visit > .link { margin-top: 12px; }
+.visit.quiet { padding: 12px 22px; }
+.visit.quiet p { margin: 0; }
+.visit-kind { font-weight: 650; }
+.visit-kind.worse { color: var(--bad-text); }
+.visit-level { font-weight: 600; white-space: nowrap; }
 .soc-home.urgent { border-left: 5px solid var(--tier-critical); }
 .soc-home .card-head:last-child { margin-bottom: 0; }
 .soc-top { list-style: none; margin: 0; padding: 0; }
@@ -879,6 +887,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
         </div>
       </div>
 
+      <section class="card visit" id="visit" hidden></section>
       <section class="card soc-home" id="soc-home" hidden></section>
 
       <div class="overview">
@@ -3614,6 +3623,11 @@ function groupAssets(hits) {
   return [...groups.values()];
 }
 
+/** Une machine telle qu'elle est déclarée : si elle change, ce n'est plus la même pour la comparaison entre deux visites. */
+const unitSig = (u) => [u.key, u.name ?? '', u.version ?? '', u.crit, u.exp].join('|');
+/** Machines qui justifient la priorité d'une faille. */
+const unitsOf = (hits, priority) => [...new Set(hits.filter((h) => priorityOf(h.score.total) === priority).map(unitSig))];
+
 /** Un même correctif règle plusieurs failles : une seule alerte, portée par la plus grave. */
 function groupAlerts(alerts) {
   const groups = new Map();
@@ -3621,7 +3635,7 @@ function groupAlerts(alerts) {
     const same = (g) => a.fix.product && g.fix.product === a.fix.product;
     // Jamais l'inverse : une alerte urgente ne doit pas réclamer une version plus récente, peut-être pas encore sortie
     const g = groups.get(a.fix.key) ?? [...groups.values()].find((x) => same(x) && covers(x.fix.ranges, a.fix.ranges));
-    if (g) g.also.push({ id: a.c.id, priority: a.priority, exploited: isExploited(a.c) });
+    if (g) g.also.push({ id: a.c.id, priority: a.priority, exploited: isExploited(a.c), units: unitsOf(a.hits, a.priority) });
     else groups.set(a.fix.key, { ...a, also: [] });
   }
   return [...groups.values()].map(({ c, hits, score, priority, fix, also }) => {
@@ -3629,7 +3643,7 @@ function groupAlerts(alerts) {
     const action = actionOf(c, hits, score, priority, fix);
     return {
       id: c.id, priority, score, title: titleOf(c, hits[0]), cvss: c.cvss, epss: c.epss, kev: c.kev, exploited: isExploited(c), fr: c.fr, text: c.text, ref: c.ref, published: c.published, also,
-      assets: groupAssets(hits),
+      assets: groupAssets(hits), units: unitsOf(hits, priority),
       analysis: analysisOf(c, hits, score), action: action.text, sla: action.sla, hunt: huntText, spl,
     };
   });
@@ -3657,7 +3671,7 @@ ${a.spl}
 \`\`\``).join('\n') + '\n---\n';
 }
 
-return { SOC_URL, SOC_DAYS, SOC_KEV_DAYS, TECHS, TECH, SOC_CRIT, SOC_EXPO, CONTROLS, EXAMPLE_INFRA, cleanInfra, versionStatus, slimSoc, selectSoc, msrcFixes, ubuntuFixes, isSoc, PRIORITIES, scoreSoc, priorityOf, huntOf, analyze, NOTHING, assetText, assetLine, scoreLine, toMarkdown };
+return { SOC_URL, SOC_DAYS, SOC_KEV_DAYS, TECHS, TECH, SOC_CRIT, SOC_EXPO, CONTROLS, EXAMPLE_INFRA, cleanInfra, versionStatus, slimSoc, selectSoc, msrcFixes, ubuntuFixes, isSoc, PRIORITIES, scoreSoc, priorityOf, huntOf, analyze, unitSig, NOTHING, assetText, assetLine, scoreLine, toMarkdown };
 })();
 // ---- src/shared/infra.js
 __m["src/shared/infra.js"] = (() => {
@@ -3915,6 +3929,97 @@ function socSummary(flux, infra, watch) {
 
 return { cleanWatch, rebase, planWatch, socEvent, runWatch, saveWatch, dropChannel, publicWatch, socSummary };
 })();
+// ---- src/shared/visit.js
+__m["src/shared/visit.js"] = (() => {
+/**
+ * Ce qui a changé entre deux visites : failles nouvelles, aggravées, corrigées ou traitées.
+ * Module commun : le serveur et le navigateur fournissent l'état actuel, l'interface garde la photo de la visite précédente.
+ *
+ * Ce que la personne provoque en modifiant ses équipements n'est pas une nouveauté : une faille n'est annoncée
+ * que si elle touche au moins un équipement déjà présent, inchangé, à la visite précédente.
+ */
+const { TIER_LABEL, TIER_RANK } = __m["src/shared/scoring.js"];
+const { analyze, unitSig } = __m["src/shared/soc.js"];
+
+const SOC_RANK = { P1: 4, P2: 3, P3: 2 };
+const isPc = (id) => id.startsWith('pc:');
+const assetSig = (a) => (isPc(a.id) ? 'pc' : `${a.id}|${a.exposure}|${a.criticality}`); // un logiciel mis à jour sur ce PC reste « connu »
+const wordsSig = (words) => `mots:${[...(words ?? [])].sort().join('|')}`;
+
+/** État actuel. `flux` null : relevé SOC illisible, ses alertes ne sont pas comparées cette fois. */
+function visitState({ items, assets, keywords, demo, flux, infra }) {
+  const cves = items.map((i) => ({
+    id: i.id, title: i.title, rank: TIER_RANK[i.tier] ?? 0, level: TIER_LABEL[i.tier], exploited: Boolean(i.exploited), open: i.open,
+    on: i.assets.length ? [...new Set(i.assets.map(assetSig))] : [wordsSig(keywords)],
+  }));
+  const units = infra ? [...Object.entries(infra.techs).flatMap(([key, t]) => t.units.map((u) => unitSig({ ...u, key }))), ...infra.others.map((o) => unitSig({ ...o, key: `${o.vendor} ${o.product}` }))] : [];
+  let soc = flux ? [] : null;
+  if (flux && infra) {
+    const r = analyze(flux, infra);
+    for (const [list, open] of [[r.alerts, true], [r.done, false]]) {
+      for (const a of list) {
+        for (const x of [a, ...a.also]) {
+          soc.push({ id: x.id, head: a.id, title: a.title, rank: SOC_RANK[x.priority], level: x.priority, exploited: Boolean(x.exploited), open, on: x.units });
+        }
+      }
+    }
+  }
+  return { demo: Boolean(demo), cves, soc, known: [...new Set([...assets.map(assetSig), wordsSig(keywords), ...units])], controls: JSON.stringify(infra?.controls ?? {}) };
+}
+
+/** Photo à conserver. Sans relevé SOC, les alertes de la photo précédente sont gardées. */
+function snapshotOf(state, at, previous = null) {
+  const pack = (list) => Object.fromEntries(list.map((x) => [x.id, [x.rank, x.exploited ? 1 : 0, x.open ? 1 : 0, x.level]]));
+  return { v: 1, at, demo: state.demo, cves: pack(state.cves), soc: state.soc ? pack(state.soc) : previous?.soc ?? null, known: state.known, controls: state.controls };
+}
+
+const isSnapshot = (s) => Boolean(s && s.v === 1 && Number.isFinite(s.at) && s.cves && typeof s.cves === 'object' && Array.isArray(s.known));
+
+/** @returns {{rows:Array, closed:number}} une ligne par correctif à appliquer, la plus grave d'abord */
+function changesSince(base, state) {
+  if (!isSnapshot(base) || base.demo !== state.demo) return { rows: [], closed: 0 };
+  const known = new Set(base.known);
+  const sameControls = base.controls === state.controls;
+  const before = (id) => base.cves[id] ?? base.soc?.[id] ?? null;
+  const judge = (x, old, steady) => {
+    if (!x.open || !x.on.some((s) => known.has(s))) return null;
+    if (!old) return before(x.id) ? null : { kind: 'new' };
+    if (!old[2]) return null; // rouverte à la main
+    if (x.exploited && !old[1]) return { kind: 'worse', exploited: true };
+    return steady && x.rank > old[0] ? { kind: 'worse', from: old[3] } : null;
+  };
+  const groups = new Map();
+  const covered = new Set();
+  for (const x of base.soc && state.soc ? state.soc : []) {
+    if (x.open) covered.add(x.id);
+    const c = judge(x, base.soc[x.id], sameControls);
+    if (!c) continue;
+    if (!groups.has(x.head)) groups.set(x.head, []);
+    groups.get(x.head).push({ ...x, ...c });
+  }
+  const order = (a, b) => b.rank - a.rank || Number(b.exploited) - Number(a.exploited) || a.id.localeCompare(b.id);
+  const rows = [...groups].map(([head, list]) => {
+    const lead = list.find((x) => x.id === head) ?? [...list].sort(order)[0];
+    return {
+      id: head, soc: true, title: lead.title, kind: list.some((x) => x.kind === 'new') && lead.kind !== 'worse' ? 'new' : 'worse', rank: lead.rank, level: lead.level,
+      exploited: list.some((x) => x.exploited), attacked: list.some((x) => x.kind === 'worse' && !x.from), from: lead.from ?? null, others: list.filter((x) => x.id !== head).length, alone: lead.id === head,
+    };
+  });
+  for (const x of state.cves) {
+    if (covered.has(x.id)) continue; // déjà montrée par l'analyse SOC
+    const c = judge(x, base.cves[x.id], true);
+    if (c) rows.push({ id: x.id, soc: false, title: x.title, kind: c.kind, rank: x.rank, level: x.level, exploited: x.exploited, attacked: c.kind === 'worse' && !c.from, from: c.from ?? null, others: 0, alone: true });
+  }
+  const open = new Set([...state.cves, ...(state.soc ?? [])].filter((x) => x.open).map((x) => x.id));
+  const closed = new Set([
+    ...state.cves.filter((x) => !x.open && base.cves[x.id]?.[2]),
+    ...(base.soc ? state.soc ?? [] : []).filter((x) => !x.open && base.soc[x.id]?.[2]),
+  ].map((x) => x.id).filter((id) => !open.has(id)));
+  return { rows: rows.sort(order), closed: closed.size };
+}
+
+return { visitState, snapshotOf, isSnapshot, changesSince };
+})();
 // ---- public/js/local/notify.js
 __m["public/js/local/notify.js"] = (() => {
 /**
@@ -4034,6 +4139,7 @@ const { NEWS_URL, isNews, newest } = __m["src/shared/news.js"];
 const { SOC_URL, cleanInfra, isSoc } = __m["src/shared/soc.js"];
 const { applyRows, infraOf, legacyRows, rowsOf } = __m["src/shared/infra.js"];
 const { cleanWatch, dropChannel, publicWatch, rebase, runWatch, saveWatch, socSummary } = __m["src/shared/soc-watch.js"];
+const { visitState } = __m["src/shared/visit.js"];
 const { deliver } = __m["public/js/local/notify.js"];
 
 const KEY = 'veille-cve:v1';
@@ -4828,6 +4934,8 @@ route('PUT', '/api/soc/done', ({ body }) => {
   return { infra: socInfra() };
 });
 route('GET', '/api/soc/summary', async () => socSummary(await loadFlux(), socInfra(), socWatch()));
+/** État comparé par l'accueil à la visite précédente. */
+route('GET', '/api/visit', async () => visitState({ items: enriched(), assets: db.assets, keywords: db.settings.watch_keywords, demo: db.settings.demo, flux: await loadFlux().catch(() => null), infra: socInfra() }));
 route('PUT', '/api/soc/watch', ({ body }) => {
   const w = saveWatch(socWatch(), body, db.channels);
   setWatch(w);
@@ -6025,12 +6133,15 @@ function reportHtml() {
     <p class="muted">Score : exploitation sur 40, importance de l'actif sur 25, exposition sur 20, protections manquantes sur 15. Textes rédigés automatiquement à partir de sources publiques.</p>`;
 }
 
+/** Ouvre l'analyse sur une alerte précise. */
+function openAlert(id) { focusId = id; ctx.showView('soc'); }
+
 function bindSoc(deps) {
   ctx = deps;
   const view = $('#view-soc');
   $('#soc-home').addEventListener('click', (e) => {
     const b = e.target.closest('[data-soc]');
-    if (b) { focusId = b.dataset.soc; ctx.showView('soc'); }
+    if (b) openAlert(b.dataset.soc);
   });
   $('#soc-watch').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -6113,7 +6224,134 @@ function bindSoc(deps) {
   });
 }
 
-return { socHome, socWatchCard, loadSoc, editInfra, bindSoc };
+return { socHome, socWatchCard, loadSoc, editInfra, openAlert, bindSoc };
+})();
+// ---- public/js/visit.js
+__m["public/js/visit.js"] = (() => {
+/* Accueil : ce qui a changé depuis la dernière visite. La photo de la visite précédente reste dans ce navigateur. */
+const { changesSince, isSnapshot, snapshotOf } = __m["src/shared/visit.js"];
+const { esc } = __m["public/js/charts.js"];
+
+const KEY = 'veille.visit';
+const BREAK = 30 * 60000; // une pause d'une demi-heure sépare deux visites
+const AWAKE = 5 * 60000; // sans geste depuis cinq minutes, on ne suppose pas que l'écran est lu
+const SHORT = 5;
+const $ = (sel, root = document) => root.querySelector(sel);
+
+let ctx = null; // { api, toast, openCve, openAlert, isHome }
+let lastInput = Date.now();
+let state = null;
+let all = false;
+let seq = 0;
+
+function read() {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY));
+    return { base: isSnapshot(v?.base) ? v.base : null, last: isSnapshot(v?.last) ? v.last : null };
+  } catch { return { base: null, last: null }; }
+}
+function write(v) {
+  try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* stockage plein ou désactivé : pas de comparaison, le reste fonctionne */ }
+}
+
+/** Nouvelle visite : ce qui était affiché à la fin de la précédente devient le point de comparaison. */
+function roll(now = Date.now()) {
+  const v = read();
+  if (v.last && now - v.last.at > BREAK) write({ base: v.last, last: v.last });
+}
+
+/** « aujourd'hui à 14:10 », « hier à 18:04 », « le 12 décembre à 09:00 » */
+function when(at) {
+  const d = new Date(at);
+  const midnight = (x) => new Date(x).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(Date.now()) - midnight(at)) / 86400000);
+  const hour = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return `${days === 0 ? "aujourd'hui" : days === 1 ? 'hier' : `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`} à ${hour}`;
+}
+
+function detail(r) {
+  const facts = [r.id];
+  if (r.attacked) facts.push('des attaques sont maintenant constatées');
+  else if (r.exploited) facts.push('attaques constatées');
+  if (r.from) facts.push(`passe de ${r.from} à ${r.level}`);
+  if (r.others) facts.push(r.alone ? `${r.others} autre${r.others > 1 ? 's' : ''} réglée${r.others > 1 ? 's' : ''} par le même correctif` : `${r.others} faille${r.others > 1 ? 's' : ''} de plus, même correctif`);
+  return facts.join(', ');
+}
+
+function render(base) {
+  const el = $('#visit');
+  const { rows, closed } = changesSince(base, state);
+  const done = closed ? `${closed} faille${closed > 1 ? 's' : ''} corrigée${closed > 1 ? 's' : ''} ou traitée${closed > 1 ? 's' : ''}` : '';
+  el.hidden = false;
+  el.classList.toggle('quiet', !rows.length);
+  if (!rows.length) {
+    el.innerHTML = `<p><strong>${done || 'Rien de nouveau'}</strong> depuis ${base.marked ? `que vous avez tout marqué comme vu, ${when(base.at)}` : `votre dernière visite, ${when(base.at)}`}.${done ? ' Aucune nouvelle faille ne vous concerne.' : ''}</p>`;
+    return;
+  }
+  const count = (kind, one, many) => { const n = rows.filter((r) => r.kind === kind).length; return n ? `${n} ${n > 1 ? many : one}` : ''; };
+  const summary = [count('new', 'nouveauté', 'nouveautés'), count('worse', 'aggravation', 'aggravations')].filter(Boolean).join(' et ');
+  const long = rows.length > SHORT + 1; // pas de bouton pour une seule ligne
+  const shown = all || !long ? rows : rows.slice(0, SHORT);
+  el.innerHTML = `<header class="card-head row"><div><h2>${summary} depuis ${base.marked ? when(base.at) : 'votre dernière visite'}</h2><p class="muted">${base.marked ? '' : `Vous étiez là ${when(base.at)}.`}${done ? ` Entre-temps, ${done}.` : ''}</p></div>
+      <button class="btn" type="button" data-visit="seen">Marquer comme vu</button></header>
+    <ol class="soc-top visit-rows">${shown.map((r) => `<li><button type="button" data-open="${esc(r.id)}" data-soc-alert="${r.soc}"><span class="visit-kind ${r.kind}">${r.kind === 'new' ? 'Nouvelle' : 'Aggravée'}</span>
+      <span><strong>${esc(r.title)}</strong><span class="cell-sub">${esc(detail(r))}</span></span><span class="visit-level">${esc(r.level)}</span></button></li>`).join('')}</ol>
+    ${long ? `<button class="link" type="button" data-visit="all">${all ? 'Réduire la liste' : `Voir les ${rows.length - SHORT} autres`}</button>` : ''}`;
+}
+
+/** Relit l'état et met à jour l'encart. La photo n'avance que si quelqu'un regarde l'accueil. */
+async function visitHome() {
+  const el = $('#visit');
+  const mine = ++seq;
+  const hide = () => { el.hidden = true; el.innerHTML = ''; };
+  if (!ctx.ready()) { hide(); return; }
+  const next = await ctx.api('/api/visit').catch(() => null);
+  if (mine !== seq) return;
+  if (!next) { hide(); return; }
+  state = next;
+  const now = Date.now();
+  let { base, last } = read();
+  if ((base ?? last) && (base ?? last).demo !== state.demo) { base = null; last = null; } // démonstration ouverte ou quittée : rien à comparer
+  // Le relevé SOC manquait à la photo : elle est complétée dès qu'il est lisible
+  if (base && !base.soc && state.soc) base = { ...base, soc: snapshotOf(state, now).soc };
+  if (base) render(base); else hide();
+  if (ctx.isHome() && document.visibilityState === 'visible' && now - lastInput < AWAKE) last = snapshotOf(state, now, last);
+  write({ base, last }); // première visite : pas encore de point de comparaison
+}
+
+/** Les données ont été remplacées (sauvegarde restaurée, remise à zéro) : on repart sans comparaison. */
+function forgetVisit() {
+  try { localStorage.removeItem(KEY); } catch { /* stockage désactivé */ }
+}
+
+function bindVisit(deps) {
+  ctx = deps;
+  roll();
+  const awake = () => {
+    const now = Date.now();
+    const back = now - lastInput > BREAK;
+    lastInput = now;
+    if (back) { roll(now); all = false; visitHome(); }
+  };
+  for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel']) document.addEventListener(type, awake, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') awake(); });
+  $('#visit').addEventListener('click', (e) => {
+    const row = e.target.closest('[data-open]');
+    if (row) { if (row.dataset.socAlert === 'true') ctx.openAlert(row.dataset.open); else ctx.openCve(row.dataset.open); return; }
+    const act = e.target.closest('[data-visit]')?.dataset.visit;
+    if (act === 'all') { all = !all; render(read().base); }
+    if (act === 'seen') {
+      const last = snapshotOf(state, Date.now(), read().last);
+      const snap = { ...last, marked: true };
+      write({ base: snap, last });
+      all = false;
+      render(snap);
+      ctx.toast('Nouveautés marquées comme vues.');
+    }
+  });
+}
+
+return { visitHome, forgetVisit, bindVisit };
 })();
 // ---- public/js/app.js
 __m["public/js/app.js"] = (() => {
@@ -6122,7 +6360,8 @@ const { ASSET_CSV_EXAMPLE } = __m["src/shared/model.js"];
 const { esc, hbars, hideTip, lineChart, stackedColumns, weatherIcon } = __m["public/js/charts.js"];
 const { bindPc, loadPc, pcStrip } = __m["public/js/pc.js"];
 const { bindNews, drawNews, loadNews } = __m["public/js/news.js"];
-const { bindSoc, editInfra, loadSoc, socHome, socWatchCard } = __m["public/js/soc.js"];
+const { bindSoc, editInfra, loadSoc, openAlert, socHome, socWatchCard } = __m["public/js/soc.js"];
+const { bindVisit, forgetVisit, visitHome } = __m["public/js/visit.js"];
 
 /* =====================================================================
    État, utilitaires
@@ -6263,7 +6502,7 @@ function showView(view) {
   if (state.view === 'pc') loadPc();
   if (state.view === 'news') loadNews();
   if (state.view === 'soc') loadSoc();
-  if (state.view === 'dashboard') socHome();
+  if (state.view === 'dashboard') { socHome(); if (state.dashboard) visitHome(); }
   if (state.view === 'dashboard' && state.dashboard) renderCharts(state.dashboard);
   writeHash();
 }
@@ -6401,6 +6640,7 @@ async function refresh() {
     $('#scope-note').textContent = scope ? `Périmètre affiché : ${scope}` : new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     $('#scope-clear').hidden = !scope;
     if (state.meta.mode === 'local') pcStrip();
+    visitHome();
   } catch (err) {
     toast(`Chargement impossible : ${err.message}`);
   }
@@ -7290,6 +7530,7 @@ function bindSources() {
     try { data = JSON.parse(text); } catch { throw new Error('Fichier illisible : JSON attendu.'); }
     if (!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')) return;
     const r = await api('/api/restore', { method: 'POST', body: data });
+    forgetVisit();
     await reloadAll();
     toast(`Sauvegarde restaurée : ${r.restored} CVE suivies.`);
   });
@@ -7298,7 +7539,7 @@ function bindSources() {
     ['#btn-demo', 'demo', 'Effacer toutes vos données et recharger le jeu de démonstration ?'],
   ]) {
     $(btn).addEventListener('click', () => {
-      if (confirm(question)) run(async () => { await api('/api/reset', { method: 'POST', body: { mode } }); await reloadAll(); toast('Données réinitialisées.'); });
+      if (confirm(question)) run(async () => { await api('/api/reset', { method: 'POST', body: { mode } }); forgetVisit(); await reloadAll(); toast('Données réinitialisées.'); });
     });
   }
   $('#assets-table').addEventListener('click', (e) => {
@@ -7395,6 +7636,7 @@ async function init() {
     api, toast, openReport: showReport, showView, refreshAll,
     onUrgent: (n) => { if (n === state.socUrgent) return; state.socUrgent = n; if (state.dashboard) renderWeather(state.dashboard.weather); },
   });
+  bindVisit({ api, toast, openCve: openDetail, openAlert, isHome: () => state.view === 'dashboard', ready: () => !state.meta.blank && !state.filters.perimeter });
   $('#welcome-icon').innerHTML = weatherIcon('unknown');
   const demo = async (e, method, done) => {
     e.target.disabled = true;

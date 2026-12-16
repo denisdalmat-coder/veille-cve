@@ -233,12 +233,15 @@ function reportHtml() {
     <p class="muted">Score : exploitation sur 40, importance de l'actif sur 25, exposition sur 20, protections manquantes sur 15. Textes rédigés automatiquement à partir de sources publiques.</p>`;
 }
 
+/** Ouvre l'analyse sur une alerte précise. */
+export function openAlert(id) { focusId = id; ctx.showView('soc'); }
+
 export function bindSoc(deps) {
   ctx = deps;
   const view = $('#view-soc');
   $('#soc-home').addEventListener('click', (e) => {
     const b = e.target.closest('[data-soc]');
-    if (b) { focusId = b.dataset.soc; ctx.showView('soc'); }
+    if (b) openAlert(b.dataset.soc);
   });
   $('#soc-watch').addEventListener('submit', async (e) => {
     e.preventDefault();

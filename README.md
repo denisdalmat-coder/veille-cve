@@ -7,6 +7,7 @@ tableau de bord filtrable, fiche de traitement par CVE et moteur d'alertes multi
 - **Analyse de ce PC** : logiciels installés comparés à NVD, 15 indicateurs de protection de Windows, liste d'actions classée. Rien à installer.
 - **Actualité monde et France** : fil d'actualité, analyse par éditeur, tendances sur douze mois, alertes du CERT-FR, rapport imprimable.
 - **Analyse SOC** : vous décrivez votre infrastructure une seule fois (la même liste sert à l'inventaire, à l'accueil et aux alertes), l'application ne garde que les failles récentes qui la concernent et les classe en P1, P2, P3, avec action, délai et requête de chasse Splunk. Les alertes urgentes s'affichent à l'accueil et les nouvelles peuvent être envoyées à vos canaux.
+- **Depuis votre dernière visite** : l'accueil résume les failles nouvelles, aggravées, corrigées ou traitées.
 - **Mises à jour automatiques** : nouvelles failles toutes les 2 h, analyse du PC chaque jour, clôture des failles corrigées.
 - **Trois façons de l'utiliser** : le lanceur Windows (avec analyse du PC), le fichier HTML seul, ou un serveur Node.js.
 - Zéro dépendance. Le serveur demande Node.js ≥ 22.15 (SQLite intégré `node:sqlite`, `fetch`, `node:test`). Testé avec Node 26.
@@ -49,7 +50,7 @@ Le KEV est lu sur le miroir GitHub officiel de la CISA, car cisa.gov refuse les 
 
 ```bash
 npm start            # http://127.0.0.1:8080 (base data/veille.db créée au 1er lancement, sans données fictives)
-npm test             # 81 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
+npm test             # 87 tests : formules, CVSS, SSVC, rapprochement CPE, analyse du PC, filtres, alertes, canaux, mode sans serveur
 npm run build        # régénère Veille-CVE.html et docs/index.html après une modification
 npm run seed         # réinitialise la base avec le jeu de démonstration
 npm run sync         # synchronise KEV + NVD + EPSS (ou : npm run sync -- kev epss)
@@ -114,6 +115,7 @@ Pipeline de synchronisation (`src/ingest/sync.js`) : **KEV → enrichissement NV
 | `src/shared/news.js`, `scripts/build-news.js` | Actualité : agrégation par éditeur, collecte des sources mondiales et françaises (`npm run news`, environ 5 minutes) |
 | `src/shared/soc.js`, `public/js/soc.js` | Analyse SOC : catalogue de technologies, comparaison des versions, notation, rédaction des alertes, formulaire |
 | `src/shared/infra.js` | Liste commune : passage de l'inventaire à l'analyse SOC, et du formulaire à l'inventaire |
+| `src/shared/visit.js`, `public/js/visit.js` | Changements depuis la dernière visite : comparaison, puis encart de l'accueil |
 | `src/shared/soc-watch.js` | Surveillance SOC : résumé de l'accueil, détection et envoi des nouvelles alertes |
 | `data/flux-soc.json` | Failles à croiser avec l'infrastructure, produites par la même collecte (`npm run news`) |
 | `.github/workflows/actualite.yml` | Collecte automatique deux fois par jour, publiée dans la branche `actualite` |
@@ -221,6 +223,13 @@ Score sur 100 = exploitation (40) + importance de l'actif (25) + exposition rés
 - **Notifications** (page *Alertes*, désactivées par défaut) : une nouvelle alerte P1, ou P1 et P2, est envoyée une fois aux canaux choisis, puis de nouveau si sa priorité monte. Contrôle toutes les 30 minutes : avec le serveur en continu (sauf `AUTO_SYNC=0`), sans serveur tant que l'application est ouverte. Ce qui apparaît quand vous décrivez ou modifiez l'infrastructure n'est pas envoyé. Si tous les envois échouent, un nouvel essai a lieu au contrôle suivant. Le message contient le nom des équipements concernés, leur produit et leur version.
 - **Votre description reste sur votre poste** (navigateur, ou base du serveur), hormis les équipements cités dans les notifications que vous activez. L'application télécharge le même fichier public pour tout le monde et fait le tri localement.
 
+### 3.6 Depuis votre dernière visite
+
+- **Comparaison** : l'accueil garde une photo des failles suivies et des alertes SOC, et la compare à l'état actuel. Une pause de 30 minutes sépare deux visites. « Marquer comme vu » fait repartir la comparaison de maintenant.
+- **Nouvelle** : absente de la photo. **Aggravée** : priorité plus haute, ou attaques désormais constatées. Les failles réglées par un même correctif sont réunies sur une ligne.
+- **Vos propres changements ne comptent pas** : une faille n'est annoncée que si elle touche un équipement déjà présent et inchangé. Ajouter une machine ou préciser une version ne produit donc pas de fausses nouveautés.
+- **La photo reste dans le navigateur**, aussi en mode serveur : chaque personne a son propre point de comparaison, et un autre navigateur repart de zéro. Elle n'est pas dans la sauvegarde. Restaurer, vider ou ouvrir la démonstration la remet à zéro.
+
 ---
 
 ## 4. Schéma de données (SQLite)
@@ -307,6 +316,7 @@ L'URL d'un webhook Slack/Teams valant secret, l'interface n'en affiche que l'hô
 | GET | `/api/dashboard?…filtres` | Météo, contributeurs, périmètres, KPIs, tendance 90 j, détections hebdo, éditeurs |
 | GET | `/api/news` | Actualité monde et France, par éditeur |
 | GET / PUT | `/api/soc` | Failles, équipements et protections / enregistrement `{rows[], removed[], controls}` |
+| GET | `/api/visit` | État que l'accueil compare à la visite précédente |
 | PUT | `/api/soc/done` | Alertes traitées ou à reprendre `{ids[], done}` |
 | GET | `/api/soc/summary` | Alertes SOC par priorité, trois plus urgentes, derniers envois |
 | PUT | `/api/soc/watch` | Notifications SOC `{enabled, level: "P1" ou "P2", channel_ids[]}` |
